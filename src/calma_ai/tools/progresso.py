@@ -238,42 +238,67 @@ def listar_trilha_materia(materia: str, estudante_id: str) -> list[dict[str, Any
     return resultado
 
 
-  def submeter_exercicios_aula(estudante_id: str, aula_id: str, respostas_indices: list[int]) -> dict[str, Any]:
-    """Corrige a lista de exercícios da aula, registra nota e desbloqueia a próxima aula."""
+def submeter_exercicios_aula(
+    estudante_id: str,
+    aula_id: str,
+    respostas_indices: list[int],
+) -> dict[str, Any]:
+    """Corrige exercícios, registra a nota e desbloqueia a próxima aula."""
     todas_aulas = _carregar_aulas_locais()
     db = _db()
     aula_encontrada: dict[str, Any] | None = None
 
     if db is not None:
-      try:
-            aula_encontrada = db["trilhas"].find_one({"aula_id": aula_id}, {"_id": 0})
-          except Exception as erro:
-            LOGGER.warning("Falha ao buscar aula no MongoDB Atlas: %s", erro)
+        try:
+            aula_encontrada = db["trilhas"].find_one(
+                {"aula_id": aula_id},
+                {"_id": 0},
+            )
+        except Exception as erro:
+            LOGGER.warning(
+                "Falha ao buscar aula no MongoDB Atlas: %s",
+                erro,
+            )
 
     if aula_encontrada is None:
-        aula_encontrada = next((a for a in todas_aulas if a["aula_id"] == aula_id), None)
+        aula_encontrada = next(
+            (a for a in todas_aulas if a["aula_id"] == aula_id),
+            None,
+        )
+
     if aula_encontrada is None:
         raise ValueError(f"Aula '{aula_id}' não encontrada na trilha.")
 
     materia = aula_encontrada["materia"]
     trilha = listar_trilha_materia(materia, estudante_id)
-    item_trilha = next((a for a in trilha if a["aula_id"] == aula_id), None)
+    item_trilha = next(
+        (a for a in trilha if a["aula_id"] == aula_id),
+        None,
+    )
+
     if item_trilha and item_trilha["status"] == "bloqueada":
-        raise PermissionError(f"A aula '{aula_id}' ainda está bloqueada para '{estudante_id}'.")
+        raise PermissionError(
+            f"A aula '{aula_id}' ainda está bloqueada para '{estudante_id}'."
+        )
 
     exercicios = aula_encontrada.get("exercicios", [])
+
     if len(respostas_indices) != len(exercicios):
         raise ValueError(
-            f"Esperadas {len(exercicios)} respostas, mas foram enviadas {len(respostas_indices)}."
+            f"Esperadas {len(exercicios)} respostas, "
+            f"mas foram enviadas {len(respostas_indices)}."
         )
 
     acertos = 0
     detalhes: list[dict[str, Any]] = []
+
     for exercicio, resp in zip(exercicios, respostas_indices):
         correta = int(exercicio["correta_index"])
         acertou = int(resp) == correta
+
         if acertou:
             acertos += 1
+
         detalhes.append(
             {
                 "exercicio_id": exercicio["exercicio_id"],
@@ -291,6 +316,7 @@ def listar_trilha_materia(materia: str, estudante_id: str) -> list[dict[str, Any
 
     perfil = carregar_perfil(estudante_id)
     notas = perfil.setdefault("notas_exercicios", {})
+
     notas[aula_id] = {
         "acertos": acertos,
         "total": total,
@@ -300,30 +326,43 @@ def listar_trilha_materia(materia: str, estudante_id: str) -> list[dict[str, Any
     }
 
     proxima_aula_id: str | None = None
+
     if aprovado:
         concluidas = perfil.setdefault("aulas_concluidas", [])
+
         if aula_id not in concluidas:
             concluidas.append(aula_id)
 
         ids_ordenados = [a["aula_id"] for a in trilha]
         idx = ids_ordenados.index(aula_id)
+
         if idx + 1 < len(ids_ordenados):
             proxima_aula_id = ids_ordenados[idx + 1]
-            perfil.setdefault("aula_atual_por_materia", {})[materia] = proxima_aula_id
+            perfil.setdefault("aula_atual_por_materia", {})[
+                materia
+            ] = proxima_aula_id
 
     if db is not None:
         try:
-            para_salvar = {k: v for k, v in perfil.items() if k != "dados_cadastrais"}
+            para_salvar = {
+                k: v
+                for k, v in perfil.items()
+                if k != "dados_cadastrais"
+            }
+
             db["progresso"].update_one(
                 {"estudante_id": estudante_id},
                 {"$set": para_salvar},
                 upsert=True,
             )
-except Exception as erro:
-            LOGGER.warning("Falha ao atualizar progresso de aula no MongoDB Atlas: %s", erro)
+        except Exception as erro:
+            LOGGER.warning(
+                "Falha ao atualizar progresso de aula no MongoDB Atlas: %s",
+                erro,
+            )
 
     _salvar_local_atomico(estudante_id, perfil)
-    
+
     return {
         "aula_id": aula_id,
         "aprovado": aprovado,
@@ -333,11 +372,13 @@ except Exception as erro:
         "proxima_aula_id": proxima_aula_id,
         "detalhes": detalhes,
     }
-  
- class PerfilEstudanteInput(BaseModel):
+
+
+class PerfilEstudanteInput(BaseModel):
     estudante_id: str = Field(description="Identificador do estudante.")
-      
- class PerfilEstudanteTool(BaseTool):
+
+
+class PerfilEstudanteTool(BaseTool):
     name: str = "consultar_perfil_estudante"
     description: str = (
         "Retorna o histórico do estudante: conceitos que já domina, dificuldades "
@@ -345,11 +386,15 @@ except Exception as erro:
         "diagnóstico e evitar repetir abordagens que não funcionaram."
     )
     args_schema: type[BaseModel] = PerfilEstudanteInput
-     
-    
-def _run(self, estudante_id: str) -> str:
+
+    def _run(self, estudante_id: str) -> str:
         perfil = carregar_perfil(estudante_id)
+
         if not perfil["historico"]:
-            return f"Estudante '{estudante_id}' ainda não tem histórico. Esta é a primeira interação."
+            return (
+                f"Estudante '{estudante_id}' ainda não tem histórico. "
+                "Esta é a primeira interação."
+            )
+
         resumo = {**perfil, "historico": perfil["historico"][-5:]}
         return json.dumps(resumo, ensure_ascii=False, indent=2)
