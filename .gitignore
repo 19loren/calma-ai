@@ -10,3 +10,5 @@ data/processed/
 data/estudantes/
 resultados/
 state/
+/frontend/node_modules/
+/frontend/dist/
