@@ -159,7 +159,9 @@ npm run dev
 
 O build de produção pode ser gerado com `npm run build`. Os componentes ficam em
 `frontend/src/components/`, o estado compartilhado em `frontend/src/store/`, os
-hooks em `frontend/src/hooks/` e os dados em `frontend/src/data/`.
+hooks em `frontend/src/hooks/` e os dados em `frontend/src/data/`. A página inicial
+oferece as trilhas independentes de Matemática e Português, exemplos de etapas
+bloqueadas e concluídas e acesso à folha de exercícios.
 
 ## Testes
 

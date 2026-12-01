@@ -31,7 +31,8 @@ export default function Header() {
             type="button"
             onClick={() => actions.setModal('avatar', true)}
             className="group relative h-12 w-12 overflow-hidden rounded-2xl border-2 border-teal-600/70 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-teal-500/70"
-            title="Clique para personalizar seu avatar"
+            title="Abrir meu perfil e personalizar avatar"
+            aria-label="Abrir meu perfil e personalizar avatar"
           >
             <Avatar avatar={state.avatar} className="h-full w-full" />
             <span className="absolute inset-x-0 bottom-0 bg-slate-900/70 py-0.5 text-center text-[10px] font-medium text-white opacity-90 group-hover:opacity-100">
@@ -43,9 +44,13 @@ export default function Header() {
               <span className="text-base font-semibold text-slate-900 dark:text-white">
                 Carlos Silva
               </span>
-              <span className="rounded-md border border-teal-200/70 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 dark:border-teal-800 dark:bg-teal-950/70 dark:text-teal-300">
+              <button
+                type="button"
+                onClick={actions.goHome}
+                className="rounded-md border border-teal-200/70 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 dark:border-teal-800 dark:bg-teal-950/70 dark:text-teal-300"
+              >
                 Calma.AI
-              </span>
+              </button>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Folha de Exercícios Guiada • EJA
@@ -110,10 +115,35 @@ export default function Header() {
           </button>
           <button
             type="button"
+            onClick={() => actions.setModal('rewards', true)}
+            className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+            title="Ver recompensas"
+            aria-label="Ver recompensas"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M8 21h8m-4-4v4m-7-17h14v4a7 7 0 01-14 0V4zm0 2H4v2a4 4 0 004 4m12-6h3v2a4 4 0 01-4 4"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
             onClick={() => actions.setModal('support', true)}
             className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 transition hover:bg-rose-100 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200 dark:hover:bg-rose-900/50 sm:text-sm"
           >
             Preciso de apoio agora
+          </button>
+          <button
+            type="button"
+            onClick={() => actions.setModal('settings', true)}
+            className="rounded-xl bg-slate-100 p-2 text-lg leading-none text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            title="Configurações"
+            aria-label="Configurações"
+          >
+            <span aria-hidden="true">⚙</span>
           </button>
           <button
             type="button"

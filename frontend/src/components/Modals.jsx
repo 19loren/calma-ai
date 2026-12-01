@@ -289,6 +289,136 @@ function AvatarModal() {
   );
 }
 
+function SettingsModal() {
+  const { state, actions } = useAppStore();
+  return (
+    <ModalFrame
+      onClose={() => actions.setModal('settings', false)}
+      className="max-w-md space-y-5"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">
+            Calma.AI
+          </p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            Configurações
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => actions.setModal('settings', false)}
+          className="rounded-xl bg-slate-100 p-2 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+          aria-label="Fechar configurações"
+        >
+          ✕
+        </button>
+      </div>
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+        <div>
+          <p className="font-semibold text-slate-900 dark:text-white">Tema da tela</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Escolha uma aparência confortável para estudar.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={state.darkMode}
+          onClick={() => actions.setDarkMode(!state.darkMode)}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+            state.darkMode ? 'bg-teal-600' : 'bg-slate-300'
+          }`}
+        >
+          <span
+            className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${
+              state.darkMode ? 'left-6' : 'left-1'
+            }`}
+          />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          actions.setModal('settings', false);
+          actions.setModal('avatar', true);
+        }}
+        className="w-full rounded-2xl border border-teal-200 bg-teal-50 p-4 text-left transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:hover:bg-teal-900/50"
+      >
+        <span className="font-semibold text-teal-900 dark:text-teal-100">
+          Perfil e avatar
+        </span>
+        <span className="mt-1 block text-sm text-teal-800 dark:text-teal-200">
+          Personalize seu avatar com as moedas que conquistou.
+        </span>
+      </button>
+    </ModalFrame>
+  );
+}
+
+function RewardsModal() {
+  const { state, actions } = useAppStore();
+  return (
+    <ModalFrame
+      onClose={() => actions.setModal('rewards', false)}
+      className="max-w-md space-y-5"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+            Sua dedicação vale muito
+          </p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            Recompensas
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => actions.setModal('rewards', false)}
+          className="rounded-xl bg-slate-100 p-2 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+          aria-label="Fechar recompensas"
+        >
+          ✕
+        </button>
+      </div>
+      <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
+        <span className="text-3xl" aria-hidden="true">
+          🪙
+        </span>
+        <div>
+          <p className="text-2xl font-bold text-amber-900 dark:text-amber-200">
+            {state.coins} moedas
+          </p>
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            Use suas moedas para personalizar seu avatar.
+          </p>
+        </div>
+      </div>
+      <ul className="space-y-3">
+        <li className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+          <span aria-hidden="true">✨</span>
+          <span className="text-sm text-slate-700 dark:text-slate-200">
+            Ganhe <strong>5 moedas</strong> por exercício concluído.
+          </span>
+        </li>
+        <li className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+          <span aria-hidden="true">🌱</span>
+          <span className="text-sm text-slate-700 dark:text-slate-200">
+            Complete sua meta diária para ganhar <strong>10 moedas extras</strong>.
+          </span>
+        </li>
+        <li className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+          <span aria-hidden="true">🛡️</span>
+          <span className="text-sm text-slate-700 dark:text-slate-200">
+            Você tem <strong>{state.availableShields} escudo</strong> para proteger sua
+            sequência de estudos.
+          </span>
+        </li>
+      </ul>
+    </ModalFrame>
+  );
+}
+
 export default function Modals() {
   const { state } = useAppStore();
   return (
@@ -296,6 +426,8 @@ export default function Modals() {
       {state.modals.support && <SupportModal />}
       {state.modals.customExercise && <CustomExerciseModal />}
       {state.modals.avatar && <AvatarModal />}
+      {state.modals.settings && <SettingsModal />}
+      {state.modals.rewards && <RewardsModal />}
     </>
   );
 }

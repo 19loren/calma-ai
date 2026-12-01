@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useReducer } from 'react';
 import { avatarCatalog } from '../data/avatar.js';
 import { exerciseBank } from '../data/exercises.js';
 import { createFallbackExercises, escapeHtml, getExerciseKey } from '../data/exerciseHelpers.js';
+import { portugueseActivities, subjectProgress } from '../data/subjects.js';
 
 const AppStoreContext = createContext(null);
 
@@ -54,6 +55,12 @@ function createInitialState() {
     availableShields: 1,
     topic: 'porcentagem',
     context: 'mercado',
+    page: 'home',
+    activeSubject: 'matematica',
+    subjectProgress: JSON.parse(JSON.stringify(subjectProgress)),
+    completedPortugueseActivities: [],
+    selectedPortugueseAnswer: '',
+    portugueseAnswerSubmitted: false,
     activeExerciseId: 'porc_merc_1',
     previousAttempt: '',
     showPreviousAttempt: false,
@@ -72,7 +79,13 @@ function createInitialState() {
         'Para achar 15% de R$ 28,00 sem complicação, que tal começar descobrindo quanto vale apenas 10% de R$ 28,00?',
       type: 'neutro',
     },
-    modals: { support: false, customExercise: false, avatar: false },
+    modals: {
+      support: false,
+      customExercise: false,
+      avatar: false,
+      settings: false,
+      rewards: false,
+    },
     shieldPopoverOpen: false,
     darkMode: false,
     toasts: [],
@@ -333,6 +346,16 @@ function reducer(state, action) {
         feedback: createInitialFeedback(exercises[0]),
       };
     }
+    case 'GO_HOME':
+      return { ...state, page: 'home' };
+    case 'OPEN_SUBJECT':
+      return {
+        ...state,
+        page: action.subject === 'matematica' ? 'exercises' : 'subject',
+        activeSubject: action.subject,
+        selectedPortugueseAnswer: '',
+        portugueseAnswerSubmitted: false,
+      };
     case 'SELECT_EXERCISE': {
       const exercise = getExercises(state).find((item) => item.id === action.id);
       if (!exercise) return state;
@@ -413,6 +436,58 @@ function reducer(state, action) {
       return { ...state, shieldPopoverOpen: !state.shieldPopoverOpen };
     case 'SET_DARK_MODE':
       return { ...state, darkMode: action.value };
+    case 'SET_PORTUGUESE_ANSWER':
+      return {
+        ...state,
+        selectedPortugueseAnswer: action.answer,
+        portugueseAnswerSubmitted: false,
+      };
+    case 'SUBMIT_PORTUGUESE_ANSWER': {
+      if (!state.selectedPortugueseAnswer) return state;
+      const currentActivityIndex = state.completedPortugueseActivities.length;
+      const activity = portugueseActivities[currentActivityIndex];
+      if (!activity || state.selectedPortugueseAnswer !== activity.correctAnswer) {
+        return { ...state, portugueseAnswerSubmitted: true };
+      }
+      const completed = state.completedPortugueseActivities.includes(activity.id);
+      const completedUnits = state.subjectProgress.portugues.completedUnits + 1;
+      return {
+        ...state,
+        selectedPortugueseAnswer: '',
+        portugueseAnswerSubmitted: false,
+        completedPortugueseActivities: completed
+          ? state.completedPortugueseActivities
+          : [...state.completedPortugueseActivities, activity.id],
+        coins: completed ? state.coins : state.coins + 5,
+        subjectProgress: completed
+          ? state.subjectProgress
+          : {
+              ...state.subjectProgress,
+              portugues: {
+                ...state.subjectProgress.portugues,
+                currentUnit: Math.min(
+                  state.subjectProgress.portugues.totalUnits,
+                  state.subjectProgress.portugues.currentUnit + 1,
+                ),
+                completedUnits,
+                progress: Math.min(
+                  100,
+                  state.subjectProgress.portugues.progress + 20,
+                ),
+                unitTitle:
+                  portugueseActivities[currentActivityIndex + 1]?.title ??
+                  'Novas leituras e escrita',
+              },
+            },
+        toasts: completed
+          ? state.toasts
+          : addToast(
+              state,
+              '+5 moedas pela sua dedicação! 🪙',
+              action.toastId,
+            ),
+      };
+    }
     case 'SET_AVATAR_TAB':
       return { ...state, avatarTab: action.tab };
     case 'SELECT_AVATAR_ITEM': {
@@ -464,6 +539,8 @@ export function AppStoreProvider({ children }) {
     () => ({
       changeContext: (topic, context) =>
         dispatch({ type: 'CHANGE_CONTEXT', topic, context }),
+      goHome: () => dispatch({ type: 'GO_HOME' }),
+      openSubject: (subject) => dispatch({ type: 'OPEN_SUBJECT', subject }),
       selectExercise: (id) => dispatch({ type: 'SELECT_EXERCISE', id }),
       setAnswer: (value) => dispatch({ type: 'SET_ANSWER', value }),
       submit: (text) =>
@@ -486,6 +563,13 @@ export function AppStoreProvider({ children }) {
       togglePreviousAttempt: () => dispatch({ type: 'TOGGLE_PREVIOUS_ATTEMPT' }),
       toggleShield: () => dispatch({ type: 'TOGGLE_SHIELD' }),
       setDarkMode: (value) => dispatch({ type: 'SET_DARK_MODE', value }),
+      setPortugueseAnswer: (answer) =>
+        dispatch({ type: 'SET_PORTUGUESE_ANSWER', answer }),
+      submitPortugueseAnswer: () =>
+        dispatch({
+          type: 'SUBMIT_PORTUGUESE_ANSWER',
+          toastId: `portuguese-${Date.now()}`,
+        }),
       setAvatarTab: (tab) => dispatch({ type: 'SET_AVATAR_TAB', tab }),
       selectAvatarItem: (category, itemId) =>
         dispatch({
