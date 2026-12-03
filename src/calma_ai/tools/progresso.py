@@ -140,7 +140,34 @@ def carregar_perfil(estudante_id: str) -> dict[str, Any]:
     )
 
 
-def registrar_interacao(estudante_id: str, pergunta: str, diagnostico: Diagnostico) -> Path:
+MENSAGEM_NAO_ARMAZENADA = "[mensagem não armazenada: sinal de crise]"
+
+
+def _anexar_ao_historico(estudante_id: str, perfil: dict[str, Any], registro_turno: dict[str, Any]) -> Path:
+    """Acrescenta o turno ao histórico e grava no MongoDB (se houver) e localmente."""
+    historico = perfil.setdefault("historico", [])
+    historico.append(registro_turno)
+    perfil["historico"] = historico[-LIMITE_HISTORICO:]
+
+    db = _db()
+    if db is not None:
+        try:
+            para_salvar = {k: v for k, v in perfil.items() if k != "dados_cadastrais"}
+            db["progresso"].update_one({"estudante_id": estudante_id}, {"$set": para_salvar}, upsert=True)
+            db["sessoes_tutoria"].insert_one({"estudante_id": estudante_id, **registro_turno})
+        except Exception as erro:
+            LOGGER.warning("Falha ao gravar interação no MongoDB Atlas: %s", erro)
+
+    return _salvar_local_atomico(estudante_id, perfil)
+
+
+def registrar_interacao(
+    estudante_id: str,
+    pergunta: str,
+    diagnostico: Diagnostico,
+    resposta_tutor: str | None = None,
+) -> Path:
+    """Registra um turno atendido pela equipe de agentes."""
     perfil = carregar_perfil(estudante_id)
 
     dominados = set(perfil.get("conceitos_dominados", []))
@@ -154,6 +181,7 @@ def registrar_interacao(estudante_id: str, pergunta: str, diagnostico: Diagnosti
 
     registro_turno = {
         "data": datetime.now().isoformat(timespec="seconds"),
+        "origem": "equipe",
         "topico": diagnostico.topico,
         "pergunta": pergunta,
         "raciocinio_correto": diagnostico.raciocinio_do_estudante_correto,
@@ -161,28 +189,23 @@ def registrar_interacao(estudante_id: str, pergunta: str, diagnostico: Diagnosti
         "emocao": diagnostico.emocao,
         "sinal_pedagogico": diagnostico.sinal_pedagogico,
     }
-    historico = perfil.setdefault("historico", [])
-    historico.append(registro_turno)
-    perfil["historico"] = historico[-LIMITE_HISTORICO:]
+    if resposta_tutor is not None:
+        registro_turno["resposta_tutor"] = resposta_tutor
+    return _anexar_ao_historico(estudante_id, perfil, registro_turno)
 
-    db = _db()
-    if db is not None:
-        try:
-            para_salvar = {k: v for k, v in perfil.items() if k != "dados_cadastrais"}
-            db["progresso"].update_one(
-                {"estudante_id": estudante_id},
-                {"$set": para_salvar},
-                upsert=True,
-            )
-            db["sessoes_tutoria"].insert_one(
-                {"estudante_id": estudante_id, **registro_turno}
-            )
-        except Exception as erro:
-            LOGGER.warning("Falha ao gravar interação no MongoDB Atlas: %s", erro)
 
-    return _salvar_local_atomico(estudante_id, perfil)
-
-###
+def registrar_turno_reflexo(estudante_id: str, pergunta: str, *, regra: str, acao: str, resposta_tutor: str) -> Path:
+    """Registra um turno respondido direto pelo reflexo. Em crise (R1) o texto não é guardado."""
+    perfil = carregar_perfil(estudante_id)
+    registro_turno = {
+        "data": datetime.now().isoformat(timespec="seconds"),
+        "origem": "reflexo",
+        "regra": regra,
+        "pergunta": MENSAGEM_NAO_ARMAZENADA if regra == "R1" else pergunta,
+        "acao": acao,
+        "resposta_tutor": resposta_tutor,
+    }
+    return _anexar_ao_historico(estudante_id, perfil, registro_turno)
 
 def _carregar_aulas_locais(materia: str | None = None) -> list[dict[str, Any]]:
     pasta_lotes = Path(os.getenv("CALMA_LOTES_DIR", ROOT_DIR / "data" / "faq" / "lotes"))

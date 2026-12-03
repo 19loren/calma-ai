@@ -105,7 +105,7 @@ uv sync
 ```
 
 ```dotenv
-GROQ_API_KEY=sua_chave
+GROQ_API_KEY=suachave
 CALMA_GROQ_MODEL=qwen/qwen3.8-27b
 ```
 
