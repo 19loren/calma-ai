@@ -142,6 +142,27 @@ Na primeira consulta a uma FAQ, os pesos do modelo de embeddings são baixados p
 Este fluxo recebe a dúvida pelo terminal; a Groq é o provedor de LLM, não um endpoint
 HTTP público do Calma.AI.
 
+## Protótipo web React
+
+A interface do protótipo em HTML também está organizada como uma aplicação React
+isolada em `frontend/`. Ela mantém os exercícios, o tutor demonstrativo, a
+gamificação e a personalização do avatar no navegador; ainda não está conectada ao
+backend Python.
+
+Para instalar as dependências e iniciar o servidor de desenvolvimento:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+O build de produção pode ser gerado com `npm run build`. Os componentes ficam em
+`frontend/src/components/`, o estado compartilhado em `frontend/src/store/`, os
+hooks em `frontend/src/hooks/` e os dados em `frontend/src/data/`. A página inicial
+oferece as trilhas independentes de Matemática e Português, exemplos de etapas
+bloqueadas e concluídas e acesso à folha de exercícios.
+
 ## Testes
 
 ```powershell
