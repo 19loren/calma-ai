@@ -208,3 +208,236 @@ def test_submissao_concorrente_garante_recompensa_unica(mongo_teste):
     })
 
     assert recompensas == 1
+
+def test_quebra_streak_aplica_penalidade_limitada_mongo(
+    mongo_teste, monkeypatch
+):
+    db = mongo_teste
+    inserir_aulas_teste(db)
+
+    estudante_id = f"teste_{uuid.uuid4().hex}"
+
+    db["progresso"].insert_one({
+        "estudante_id": estudante_id,
+        "gamificacao": {
+            "moedas": 3,
+            "total_moedas_ganhas": 3,
+            "total_moedas_perdidas": 0,
+            "streak_atual": 5,
+            "maior_streak": 5,
+            "marcos_streak_premiados": [14],
+            "ultima_data_estudo": "2026-01-01",
+        },
+        "aulas_concluidas": [],
+    })
+
+    monkeypatch.setattr(
+        progresso,
+        "_data_atual_brasilia",
+        lambda: date(2026, 1, 3),
+    )
+
+    resultado = progresso.submeter_exercicios_aula(
+        estudante_id, "AULA-1", [1]
+    )
+
+    assert resultado["aprovado"] is True
+
+    perfil = progresso.carregar_perfil(estudante_id)
+    gamificacao = perfil["gamificacao"]
+
+    assert gamificacao["moedas"] == 0
+    assert gamificacao["total_moedas_ganhas"] == 8
+    assert gamificacao["total_moedas_perdidas"] == 8
+    assert gamificacao["streak_atual"] == 1
+    assert gamificacao["maior_streak"] == 5
+
+    penalidade = db["transacoes_moedas"].find_one({
+        "estudante_id": estudante_id,
+        "tipo": "penalidade_quebra_streak",
+    })
+
+    assert penalidade is not None
+    assert penalidade["valor"] == -8
+
+def test_penalidade_nao_se_repete_no_mesmo_dia(
+    mongo_teste, monkeypatch
+):
+    db = mongo_teste
+    inserir_aulas_teste(db)
+
+    estudante_id = f"teste_{uuid.uuid4().hex}"
+
+    db["progresso"].insert_one({
+        "estudante_id": estudante_id,
+        "gamificacao": {
+            "moedas": 3,
+            "total_moedas_ganhas": 3,
+            "total_moedas_perdidas": 0,
+            "streak_atual": 5,
+            "maior_streak": 5,
+            "marcos_streak_premiados": [],
+            "ultima_data_estudo": "2026-01-01",
+        },
+        "aulas_concluidas": [],
+    })
+
+    monkeypatch.setattr(
+        progresso,
+        "_data_atual_brasilia",
+        lambda: date(2026, 1, 3),
+    )
+
+    progresso.submeter_exercicios_aula(
+        estudante_id, "AULA-1", [1]
+    )
+
+    progresso.submeter_exercicios_aula(
+        estudante_id, "AULA-2", [1]
+    )
+
+    perfil = progresso.carregar_perfil(estudante_id)
+    gamificacao = perfil["gamificacao"]
+
+    assert gamificacao["moedas"] == 5
+    assert gamificacao["total_moedas_ganhas"] == 13
+    assert gamificacao["total_moedas_perdidas"] == 8
+    assert gamificacao["streak_atual"] == 1
+
+    penalidades = db["transacoes_moedas"].count_documents({
+        "estudante_id": estudante_id,
+        "tipo": "penalidade_quebra_streak",
+    })
+
+    assert penalidades == 1
+
+
+def test_historico_moedas_corresponde_ao_perfil(
+    mongo_teste, monkeypatch
+):
+    db = mongo_teste
+    inserir_aulas_teste(db)
+
+    estudante_id = f"teste_{uuid.uuid4().hex}"
+
+    db["progresso"].insert_one({
+        "estudante_id": estudante_id,
+        "gamificacao": {
+            "moedas": 0,
+            "total_moedas_ganhas": 0,
+            "total_moedas_perdidas": 0,
+            "streak_atual": 13,
+            "maior_streak": 13,
+            "marcos_streak_premiados": [],
+            "ultima_data_estudo": "2026-01-01",
+        },
+        "aulas_concluidas": [],
+    })
+
+    monkeypatch.setattr(
+        progresso,
+        "_data_atual_brasilia",
+        lambda: date(2026, 1, 2),
+    )
+
+    progresso.submeter_exercicios_aula(
+        estudante_id, "AULA-1", [1]
+    )
+
+    perfil = progresso.carregar_perfil(estudante_id)
+    gamificacao = perfil["gamificacao"]
+
+    historico = list(
+        db["transacoes_moedas"].find({
+            "estudante_id": estudante_id
+        })
+    )
+
+    assert len(historico) == 2
+
+    assert {
+        (item["tipo"], item["valor"])
+        for item in historico
+    } == {
+        ("recompensa_aula", 5),
+        ("bonus_streak", 30),
+    }
+
+    assert any(
+        item["referencia_id"] == "AULA-1"
+        for item in historico
+        if item["tipo"] == "recompensa_aula"
+    )
+
+    total_historico = sum(
+        item["valor"] for item in historico
+    )
+
+    assert total_historico == (
+        gamificacao["total_moedas_ganhas"]
+        - gamificacao["total_moedas_perdidas"]
+    )
+
+    assert total_historico == gamificacao["moedas"]
+
+
+def test_submissao_concorrente_em_materias_diferentes(mongo_teste):
+    db = mongo_teste
+    inserir_aulas_teste(db)
+
+    db["trilhas"].insert_one({
+        "aula_id": "AULA-PORT-1",
+        "materia": "portugues",
+        "modulo_ordem": 1,
+        "aula_ordem": 1,
+        "titulo": "Aula teste português",
+        "nota_minima_aprovacao": 0.7,
+        "exercicios": [
+            {
+                "exercicio_id": "EX-PORT-1",
+                "enunciado": "Qual é a resposta correta?",
+                "alternativas": ["Errada", "Correta"],
+                "correta_index": 1,
+            }
+        ],
+    })
+
+    estudante_id = f"teste_{uuid.uuid4().hex}"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        tarefa_matematica = executor.submit(
+            progresso.submeter_exercicios_aula,
+            estudante_id,
+            "AULA-1",
+            [1],
+        )
+
+        tarefa_portugues = executor.submit(
+            progresso.submeter_exercicios_aula,
+            estudante_id,
+            "AULA-PORT-1",
+            [1],
+        )
+
+        resultado_matematica = tarefa_matematica.result()
+        resultado_portugues = tarefa_portugues.result()
+
+    assert resultado_matematica["aprovado"] is True
+    assert resultado_portugues["aprovado"] is True
+
+    perfil = progresso.carregar_perfil(estudante_id)
+    gamificacao = perfil["gamificacao"]
+
+    assert "AULA-1" in perfil["aulas_concluidas"]
+    assert "AULA-PORT-1" in perfil["aulas_concluidas"]
+
+    assert gamificacao["moedas"] == 10
+    assert gamificacao["total_moedas_ganhas"] == 10
+    assert gamificacao["streak_atual"] == 1
+
+    recompensas = db["transacoes_moedas"].count_documents({
+        "estudante_id": estudante_id,
+        "tipo": "recompensa_aula",
+    })
+
+    assert recompensas == 2

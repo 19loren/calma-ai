@@ -191,5 +191,3 @@ def test_streak_nao_duplica_bonus_no_mesmo_dia(monkeypatch):
 
     # nova chamada no mesmo dia nao pode duplicar o bonus
     transacoes = progresso._atualizar_streak(perfil)
-
- grep -n -E "def _db|def _get_mongo_db|def _usar_mongo|DEFAULT_DB_NAME|MONGODB_DB_NAME" src/calma_ai/tools/progresso.py
