@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import pytest
+from datetime import date, timedelta
+import calma_ai.tools.progresso as progresso
 
 from calma_ai.knowledge.faqs import parse_faqs
 from calma_ai.tools.progresso import (
@@ -90,3 +92,102 @@ def test_desbloqueio_sequencial_e_bloqueio_de_aula_futura(tmp_path, monkeypatch)
 
     perfil = carregar_perfil("aluno_teste")
     assert "AULA-1" in perfil["aulas_concluidas"]
+
+    assert perfil["gamificacao"]["moedas"] == 5
+    assert perfil["gamificacao"]["total_moedas_ganhas"] == 5
+
+    # repetir uma aula concluida nao deve gerar moedas novamente
+    submeter_exercicios_aula("aluno_teste", "AULA-1", [1])
+
+    perfil = carregar_perfil("aluno_teste")
+    assert perfil["gamificacao"]["moedas"] == 5
+    assert perfil["gamificacao"]["total_moedas_ganhas"] == 5
+
+
+def test_streak_e_bonus_de_14_dias(monkeypatch):
+    hoje = [date(2026, 1, 1)]
+    monkeypatch.setattr(
+        progresso,
+        "_data_atual_brasilia",
+        lambda: hoje[0],
+    )
+
+    perfil = {"gamificacao": {}}
+
+    # primeiro dia de estudo
+    progresso._atualizar_streak(perfil)
+    assert perfil["gamificacao"]["streak_atual"] == 1
+
+    # completa 14 dias consecutivos
+    for dia in range(1, 14):
+        hoje[0] = date(2026, 1, 1) + timedelta(days=dia)
+        transacoes = progresso._atualizar_streak(perfil)
+
+    assert perfil["gamificacao"]["streak_atual"] == 14
+    assert perfil["gamificacao"]["maior_streak"] == 14
+    assert perfil["gamificacao"]["moedas"] == 30
+    assert perfil["gamificacao"]["total_moedas_ganhas"] == 30
+    assert len(transacoes) == 1
+    assert transacoes[0]["tipo"] == "bonus_streak"
+
+
+def test_quebra_de_streak_aplica_penalidade_limitada(monkeypatch):
+    hoje = [date(2026, 1, 1)]
+    monkeypatch.setattr(
+        progresso,
+        "_data_atual_brasilia",
+        lambda: hoje[0],
+    )
+
+    perfil = {
+        "gamificacao": {
+            "moedas": 7,
+            "total_moedas_ganhas": 7,
+            "total_moedas_perdidas": 0,
+            "streak_atual": 5,
+            "maior_streak": 5,
+            "marcos_streak_premiados": [14],
+            "ultima_data_estudo": "2026-01-01",
+        }
+    }
+
+    # 2 dias depois a sequencia foi quebrada
+    hoje[0] = date(2026, 1, 3)
+    transacoes = progresso._atualizar_streak(perfil)
+
+    assert perfil["gamificacao"]["streak_atual"] == 1
+    assert perfil["gamificacao"]["moedas"] == 0
+    assert perfil["gamificacao"]["total_moedas_perdidas"] == 7
+    assert perfil["gamificacao"]["maior_streak"] == 5
+    assert transacoes[0]["valor"] == -7
+    assert transacoes[0]["tipo"] == "penalidade_quebra_streak"
+
+def test_streak_nao_duplica_bonus_no_mesmo_dia(monkeypatch):
+    hoje = date(2026, 1, 1)
+    monkeypatch.setattr(
+        progresso,
+        "_data_atual_brasilia",
+        lambda: hoje,
+    )
+
+    perfil = {
+        "gamificacao": {
+            "moedas": 0,
+            "total_moedas_ganhas": 0,
+            "total_moedas_perdidas": 0,
+            "streak_atual": 13,
+            "maior_streak": 13,
+            "marcos_streak_premiados": [],
+            "ultima_data_estudo": "2025-12-31",
+        }
+    }
+
+    # completa 14 dias e recebe o bonus
+    transacoes = progresso._atualizar_streak(perfil)
+
+    assert perfil["gamificacao"]["streak_atual"] == 14
+    assert perfil["gamificacao"]["moedas"] == 30
+    assert len(transacoes) == 1
+
+    # nova chamada no mesmo dia nao pode duplicar o bonus
+    transacoes = progresso._atualizar_streak(perfil)
