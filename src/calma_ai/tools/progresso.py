@@ -142,7 +142,6 @@ def carregar_perfil(estudante_id: str) -> dict[str, Any]:
 
 MENSAGEM_NAO_ARMAZENADA = "[mensagem não armazenada: sinal de crise]"
 
-
 def _anexar_ao_historico(estudante_id: str, perfil: dict[str, Any], registro_turno: dict[str, Any]) -> Path:
     """Acrescenta o turno ao histórico e grava no MongoDB (se houver) e localmente."""
     historico = perfil.setdefault("historico", [])

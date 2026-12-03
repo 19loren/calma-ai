@@ -2,6 +2,9 @@ diagnosticar:
   description: >
     Estudante {student_id}: "{student_question}"
     Conteúdo: {subject}; contexto cotidiano: {everyday_context}.
+     Se conteúdo ou contexto estiverem "não informado", identifique-os na própria
+    mensagem do estudante (ela pode trazer a dúvida e a situação de vida juntas) e
+    busque na base inteira; se a mensagem não permitir identificar, não invente.
     Pré-análise reflexa: {reflex_analysis}
     Exemplos sintéticos: {eja_fewshot_examples}
     Use os exemplos apenas como referência de estilo; não reutilize seus dados
@@ -37,6 +40,8 @@ orientar:
   description: >
     Mensagem: "{student_question}"
     Conteúdo: {subject}; contexto cotidiano: {everyday_context}.
+    Se estiverem "não informado", use o tópico do diagnóstico e a situação que o
+    próprio estudante contou na mensagem.
     Pergunta-guia reflexa: {reflex_analysis}
     Resposta reflexa ainda não exibida: "{reflex_response}"
 

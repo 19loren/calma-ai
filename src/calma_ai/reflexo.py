@@ -55,8 +55,15 @@ PADRAO_CANSAÇO = re.compile(r"\bcansad[oa]\b|\bexaust[oa]\b|\bsem energia\b")
 PADRAO_DUVIDA = re.compile(
     r"\?|\b(como|quanto|quantos|quantas|qual|quais|por ?que|o que e|explica|entend|"
     r"calcul|conta|resolv|exercicio|questao|problema|ajuda|duvida|aprend|estud|"
-    r"porcentagem|fracao|juros|regra de tres|area|perimetro|divis|multiplic|soma|subtra)"
+        r"porcentagem|fracao|juros|regra de tres|area|perimetro|divis|multiplic|soma|subtra|"
+    # Relatos de dúvida em qualquer matéria, mesmo sem ponto de interrogação.
+    r"confus|lembr|perco|perdi|saber|significa|diferenca|serve|dificuldade|"
+    r"prova|aula|materia|conteudo|licao|tarefa|atividade|texto|converter)"
 )
+# Mensagem com várias palavras é tratada como relato de dúvida.
+# Só mensagens curtas (um nome, "ok", "valeu") caem em R7.
+MIN_PALAVRAS_RELATO = 6
+
 PADRAO_NUMERO = re.compile(r"\d")
 PADRAO_CONTEUDO = re.compile(r"[a-z0-9]")
 
@@ -190,7 +197,7 @@ def perceber(
         pede_resposta_pronta=pede,
         tem_numeros=bool(PADRAO_NUMERO.search(texto)),
         mostra_tentativa=bool(PADRAO_TENTATIVA.search(texto)),
-        parece_duvida=bool(PADRAO_DUVIDA.search(texto)),
+     parece_duvida=bool(PADRAO_DUVIDA.search(texto)) or len(re.findall(r"[a-z0-9]+", texto)) >= MIN_PALAVRAS_RELATO,
         assunto_curricular=assunto_curricular,
         contexto_cotidiano=contexto_cotidiano,
     )
