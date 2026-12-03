@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calma.AI — Folha de Exercícios Guiada para EJA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body, .surface-transition {
+      transition: background-color 0.3s ease, border-color 0.3s ease, color 0.25s ease;
+    }
+
+    @keyframes coinPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    .coin-pop {
+      animation: coinPop 0.45s ease-out;
+    }
+
+    @keyframes toastSlide {
+      0% { opacity: 0; transform: translateY(10px); }
+      12% { opacity: 1; transform: translateY(0); }
+      88% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-8px); }
+    }
+    .toast-msg {
+      animation: toastSlide 3.2s ease forwards;
+    }
+
+    @keyframes breatheRing {
+      0%, 100% { transform: scale(0.85); opacity: 0.7; }
+      50% { transform: scale(1.15); opacity: 1; }
+    }
+    .breathe-circle {
+      animation: breatheRing 6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#F4F6F9] dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased min-h-screen flex flex-col text-[16px]">
+
+  <!-- Notificações discretas de moedas e progresso -->
+  <div id="toast-area" class="fixed top-20 right-4 left-4 sm:left-auto sm:w-80 z-50 pointer-events-none flex flex-col items-end gap-2"></div>
+
+  <!-- ======================================================================= -->
+  <!-- 1. CABEÇALHO COMPACTO (Identificação, Avatar, Ofensiva 5 Dias, R1)      -->
+  <!-- ======================================================================= -->
+  <header class="surface-transition sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Identificação do Aluno + Avatar Clicável -->
+      <div class="flex items-center gap-3">
+        <button onclick="abrirModalAvatar()" class="group relative w-12 h-12 rounded-2xl overflow-hidden border-2 border-teal-600/70 dark:border-teal-500/70 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500" title="Clique para personalizar seu avatar">
+          <div id="header-avatar-svg" class="w-full h-full"></div>
+          <span class="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-[10px] font-medium text-center py-0.5 opacity-90 group-hover:opacity-100">Editar</span>
+        </button>
+
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-slate-900 dark:text-white text-base">Carlos Silva</span>
+            <span class="text-xs px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 font-medium border border-teal-200/70 dark:border-teal-800">Calma.AI</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Folha de Exercícios Guiada • EJA</p>
+        </div>
+      </div>
+
+      <!-- Indicador de Ofensiva Construtiva de 5 Dias + Escudo -->
+      <div class="flex items-center gap-2 sm:gap-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-2xl">
+        <div id="streak-days-container" class="flex items-center gap-1.5">
+          <!-- Renderizado via JS: Seg, Ter, Qua (✓), Qui (Hoje), Sex (+25 moedas) -->
+        </div>
+
+        <button onclick="toggleEscudoPopover()" class="relative flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200 text-xs font-medium transition" title="Ver como funciona o Escudo de Folga">
+          <span>🛡️</span>
+          <span class="hidden sm:inline">Escudo de Folga</span>
+          <span id="shield-badge-count">(1 disponível)</span>
+        </button>
+      </div>
+
+      <!-- Contador de Moedas + Botão Apoio R1 + Tema -->
+      <div class="flex items-center gap-2">
+        <button id="coin-counter-btn" onclick="abrirModalAvatar()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-sm font-semibold transition" title="Usar moedas para personalizar seu avatar">
+          <span id="coin-value">45</span>
+          <span class="font-normal text-xs">moedas</span>
+          <span>🪙</span>
+        </button>
+
+        <button onclick="acionarApoioImediatoR1()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs sm:text-sm font-medium transition">
+          Preciso de apoio agora
+        </button>
+
+        <button onclick="alternarTema()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Alternar modo claro/escuro">
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Popover explicativo do Escudo de Folga -->
+    <div id="escudo-popover" class="hidden max-w-6xl mx-auto px-4 sm:px-6 pb-3">
+      <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 text-xs sm:text-sm text-sky-900 dark:text-sky-100 flex items-center justify-between gap-4">
+        <p><strong>🛡️ Escudo de Folga:</strong> Sabemos que quem estuda na EJA tem trabalho e família. Se você precisar faltar um dia, seu escudo protege automaticamente sua sequência de dias consecutivos sem perder o progresso.</p>
+        <button onclick="toggleEscudoPopover()" class="text-sky-700 dark:text-sky-300 font-semibold underline shrink-0">Entendi</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- 2. BARRA DE CONTEXTO DO ALUNO (Mapeia o passo B do main.py)             -->
+  <!-- ======================================================================= -->
+  <section class="bg-white dark:bg-slate-900/70 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3 sm:gap-5 w-full lg:w-auto">
+        
+        <!-- Seletor 1: Conteúdo Curricular -->
+        <div class="flex items-center gap-2 flex-1 sm:flex-initial">
+          <label for="select-conteudo" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            Conteúdo:
+          </label>
+          <select id="select-conteudo" onchange="alterarContexto()" class="w-full sm:w-52 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-medium focus:outline-none focus:border-teal-600 cursor-pointer">
+            <option value="porcentagem">Porcentagem</option>
+            <option value="regra_de_tres">Regra de Três</option>
+            <option value="fracoes_medidas">Frações e Medidas</option>
+          </select>
+        </div>
+
+        <!-- Seletor 2: Contexto do Dia a Dia -->
+        <div class="flex items-center gap-2 flex-1 sm:flex-initial">
+          <label for="select-contexto" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            Dia a dia:
+          </label>
+          <select id="select-contexto" onchange="alterarContexto()" class="w-full sm:w-56 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-medium focus:outline-none focus:border-teal-600 cursor-pointer">
+            <option value="mercado">Compras no Mercado</option>
+            <option value="casa">Contas da Casa</option>
+            <option value="trabalho">Salário e Trabalho</option>
+          </select>
+        </div>
+
+      </div>
+
+      <!-- Indicador do Fluxo Técnico Ativo -->
+      <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span>Tutor Socrático ativo • Não entrega resposta pronta</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- 3. CORPO PRINCIPAL EM DUAS COLUNAS CLARAS                               -->
+  <!-- ======================================================================= -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- COLUNA ESQUERDA: LISTA DE EXERCÍCIOS DISPONÍVEIS (Visível ao entrar) -->
+    <aside class="lg:col-span-4 space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Exercícios da Folha</h2>
+            <p id="lista-subtitulo" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Porcentagem • Compras no Mercado</p>
+          </div>
+          <span id="progresso-lista-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300">
+            1/3 feitos
+          </span>
+        </div>
+
+        <!-- Cards dos 3 Exercícios -->
+        <div id="exercises-list" class="space-y-2.5">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <!-- Botão para o aluno inserir uma questão própria -->
+        <button onclick="abrirModalExercicioProprio()" class="w-full py-3 px-4 rounded-2xl bg-slate-50 hover:bg-teal-50/70 dark:bg-slate-800/80 dark:hover:bg-teal-950/40 border border-dashed border-slate-300 dark:border-slate-700 hover:border-teal-600 text-teal-700 dark:text-teal-300 text-sm font-semibold flex items-center justify-center gap-2 transition">
+          <span>+ Digitar um exercício meu</span>
+        </button>
+      </div>
+
+      <!-- Resumo do Progresso Diário (progresso.py) -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">Meta Construtiva de Hoje</span>
+          <span id="daily-goal-count" class="text-xs font-semibold text-teal-700 dark:text-teal-300">2 de 3 tentativas válidas</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="daily-goal-bar" class="h-full bg-teal-600 dark:bg-teal-500 rounded-full transition-all duration-500" style="width: 66.6%;"></div>
+        </div>
+        <p id="daily-goal-hint" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Envie mais 1 tentativa de raciocínio hoje para fechar o <strong>4º dia seguido</strong> e ganhar +10 moedas.
+        </p>
+      </div>
+    </aside>
+
+    <!-- COLUNA DIREITA: FOLHA DE RESOLUÇÃO INTERATIVA (Sem cara de chat) -->
+    <section class="lg:col-span-8 space-y-5">
+
+      <!-- BLOCO 1 — ENUNCIADO DO EXERCÍCIO -->
+      <article class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="ex-number-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-teal-600 text-white">
+              Exercício 1
+            </span>
+            <span id="ex-tags-badge" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              Porcentagem • Compras no Mercado
+            </span>
+          </div>
+
+          <button onclick="toggleDicaVisual()" id="btn-dica-visual" class="px-3.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-200 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            <span>Ver dica visual</span>
+          </button>
+        </div>
+
+        <h1 id="ex-title" class="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white">
+          Desconto no Pix no pacote de arroz
+        </h1>
+
+        <!-- Enunciado com valores destacados -->
+        <div id="ex-statement" class="text-[17px] sm:text-[18px] text-slate-800 dark:text-slate-100 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
+          <!-- Renderizado via JS com spans destacados -->
+        </div>
+
+        <!-- Barra Proporcional Expansível (Dica Visual) -->
+        <div id="visual-hint-box" class="hidden pt-1">
+          <div class="p-4 rounded-2xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-800/70 space-y-2.5">
+            <p id="visual-hint-title" class="text-xs sm:text-sm font-semibold text-teal-900 dark:text-teal-200">
+              Visualizando o problema em partes fáceis:
+            </p>
+            <div id="visual-hint-bar"></div>
+            <p id="visual-hint-text" class="text-xs sm:text-sm text-teal-800 dark:text-teal-300 leading-relaxed"></p>
+          </div>
+        </div>
+      </article>
+
+      <!-- BLOCO 2 — SUA RESPOSTA OU TENTATIVA (Campo claro e evidente) -->
+      <section class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="student-answer-input" class="block text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+            Digite sua resposta ou como você pensou:
+          </label>
+          <span class="text-xs text-slate-500 dark:text-slate-400">Vale conta parcial, rascunho ou dúvida</span>
+        </div>
+
+        <!-- Campo amplo de texto -->
+        <textarea
+          id="student-answer-input"
+          rows="3"
+          placeholder="Ex.: Primeiro calculei 10% de 28 que dá 2,80..."
+          class="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border-2 border-slate-300 dark:border-slate-700 focus:border-teal-600 dark:focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-white text-[17px] leading-relaxed focus:outline-none transition"
+        ></textarea>
+
+        <!-- Barra de Símbolos Matemáticos Rápidos para Celular -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-slate-500 dark:text-slate-400 mr-1">Símbolos rápidos:</span>
+            <button type="button" onclick="inserirSimbolo(' + ')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 transition">+</button>
+            <button type="button" onclick="inserirSimbolo(' - ')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 transition">−</button>
+            <button type="button" onclick="inserirSimbolo(' × ')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 transition">×</button>
+            <button type="button" onclick="inserirSimbolo(' ÷ ')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 transition">÷</button>
+            <button type="button" onclick="inserirSimbolo('%')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 transition">%</button>
+            <button type="button" onclick="inserirSimbolo(' = ')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 transition">=</button>
+          </div>
+
+          <button type="button" onclick="limparCampoResposta()" class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline">
+            Limpar campo
+          </button>
+        </div>
+
+        <!-- Botão Principal + Dois Botões Secundários Mapeados às Regras R4/R5/R6 -->
+        <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <button type="button" onclick="enviarTentativaAluno()" class="flex-1 py-3.5 px-6 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-semibold text-base shadow-sm flex items-center justify-center gap-2 transition">
+            <span>Enviar minha tentativa</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </button>
+
+          <button type="button" onclick="acionarEstouTravadoR4()" class="py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 border border-amber-300/80 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-sm font-medium transition">
+            Estou travado / Não sei começar
+          </button>
+
+          <button type="button" onclick="acionarPedirRespostaR5()" class="py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium transition">
+            Me dá a resposta logo
+          </button>
+        </div>
+      </section>
+
+      <!-- BLOCO 3 — ORIENTAÇÃO DO TUTOR (Retorno estruturado do Revisor) -->
+      <section id="tutor-feedback-card" class="surface-transition bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+        
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span id="diag-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800">
+              Pronto para começar • Passo 1
+            </span>
+            <span id="rule-trace-label" class="text-[11px] text-slate-400 dark:text-slate-500">
+              Fluxo: Diagnosticador → Tutor → Revisor
+            </span>
+          </div>
+
+          <button id="btn-prev-attempt" onclick="toggleTentativaAnterior()" class="hidden text-xs text-slate-500 hover:text-teal-700 dark:text-slate-400 dark:hover:text-teal-300 underline font-medium">
+            Ver tentativa anterior
+          </button>
+        </div>
+
+        <!-- Caixa expansível da tentativa anterior -->
+        <div id="prev-attempt-box" class="hidden p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+          <span class="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Sua tentativa registrada antes:</span>
+          <p id="prev-attempt-text" class="italic"></p>
+        </div>
+
+        <!-- Explicação curta e respeitosa do Tutor -->
+        <p id="tutor-explanation" class="text-[16.5px] text-slate-700 dark:text-slate-200 leading-relaxed">
+          Leia o enunciado acima com calma. Você não precisa resolver tudo de uma vez: pode escrever o primeiro pedaço da conta ou me contar como você pensaria para começar.
+        </p>
+
+        <!-- Caixa destacada no rodapé do card: Próximo passo / Pergunta socrática -->
+        <div id="socratic-prompt-box" class="p-4 rounded-2xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/90 dark:border-teal-800/70 space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300 block">
+            Próximo passo para você tentar:
+          </span>
+          <p id="socratic-question" class="text-[16.5px] font-medium text-slate-900 dark:text-white leading-relaxed">
+            Para achar 15% de R$ 28,00 sem complicação, que tal começar descobrindo quanto vale apenas 10% de R$ 28,00?
+          </p>
+        </div>
+
+        <!-- Card de Conclusão do Exercício (Aparece quando acerta o resultado final) -->
+        <div id="exercise-completed-banner" class="hidden p-4 sm:p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-emerald-700 dark:text-emerald-300 font-bold text-base">Exercício concluído! ✓</span>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200">
+                +5 moedas ganhas 🪙
+              </span>
+            </div>
+            <p id="completion-summary" class="text-sm text-emerald-900 dark:text-emerald-200">
+              Você construiu o raciocínio inteiro e chegou ao valor exato!
+            </p>
+          </div>
+
+          <button onclick="irParaProximoExercicio()" class="w-full sm:w-auto px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shrink-0 shadow-xs transition">
+            Ir para o próximo exercício →
+          </button>
+        </div>
+
+      </section>
+
+    </section>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: APOIO IMEDIATO (REGRA R1 — CRISE EMOCIONAL / ACOLHIMENTO)      -->
+  <!-- ======================================================================= -->
+  <div id="modal-r1-apoio" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 flex items-center justify-center text-xl">
+          🤍
+        </div>
+        <div>
+          <span class="text-xs font-semibold text-rose-700 dark:text-rose-300 uppercase tracking-wide">Acolhimento Imediato</span>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Você não precisa carregar tudo sozinho</h3>
+        </div>
+      </div>
+
+      <p class="text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
+        Se o dia está pesado ou você está passando por um momento difícil, os exercícios podem esperar. Sua ofensiva de dias está pausada e protegida — nenhuma conquista será perdida.
+      </p>
+
+      <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2 text-sm">
+        <p class="font-semibold text-slate-900 dark:text-white">Canais gratuitos e sigilosos de apoio humano:</p>
+        <p class="text-slate-700 dark:text-slate-300">• <strong>CVV (Centro de Valorização da Vida):</strong> Ligue <strong>188</strong> (24 horas, gratuito) ou acesse <span class="underline">cvv.org.br</span>.</p>
+        <p class="text-slate-700 dark:text-slate-300">• <strong>Apoio na Escola / EJA:</strong> Converse com a coordenação pedagógica ou orientador da sua turma.</p>
+      </div>
+
+      <!-- Mini exercício de respiração -->
+      <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center gap-4">
+        <div class="w-14 h-14 rounded-full bg-indigo-200 dark:bg-indigo-800 flex items-center justify-center shrink-0 breathe-circle">
+          <div class="w-7 h-7 rounded-full bg-teal-600/40"></div>
+        </div>
+        <div class="text-xs sm:text-sm text-indigo-950 dark:text-indigo-200">
+          <strong class="block">Respire devagar por 10 segundos:</strong>
+          <span>Puxe o ar contando até 4... segure 2... e solte bem devagar contando até 4.</span>
+        </div>
+      </div>
+
+      <div class="pt-1 flex justify-end">
+        <button onclick="fecharModalR1()" class="w-full py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition">
+          Voltar para a folha quando me sentir pronto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: DIGITAR UM EXERCÍCIO MEU                                       -->
+  <!-- ======================================================================= -->
+  <div id="modal-custom-ex" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Digitar um exercício meu</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Escreva ou cole uma questão da aula, apostila ou boleto</p>
+        </div>
+        <button onclick="fecharModalExercicioProprio()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">✕</button>
+      </div>
+
+      <form onsubmit="salvarExercicioProprio(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Título curto do exercício</label>
+          <input id="custom-ex-title" type="text" required placeholder="Ex.: Desconto na fatura ou exercício do caderno" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-teal-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Enunciado completo do problema</label>
+          <textarea id="custom-ex-enunciado" rows="3" required placeholder="Ex.: Preciso dividir uma conta de R$ 240,00 em 3 parcelas iguais, mas ganhei R$ 30,00 de abatimento..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-teal-600"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Resposta final esperada (opcional — para conferência automática)</label>
+          <input id="custom-ex-resposta" type="text" placeholder="Ex.: 70" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-teal-600" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="fecharModalExercicioProprio()" class="px-4 py-2.5 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold">Colocar na minha folha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: PERSONALIZAR AVATAR & ESTILO (COM MOEDAS CONQUISTADAS)           -->
+  <!-- ======================================================================= -->
+  <div id="modal-avatar" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+      
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Personalizar Avatar & Estilo</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Troque itens usando as moedas das suas tentativas validadas</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-sm font-semibold">
+            <span id="modal-coin-balance">45</span> moedas 🪙
+          </span>
+          <button onclick="fecharModalAvatar()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">✕</button>
+        </div>
+      </div>
+
+      <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <!-- Preview do Avatar -->
+        <div class="md:col-span-5 flex flex-col items-center space-y-3">
+          <div id="modal-avatar-preview" class="w-44 h-44 rounded-3xl overflow-hidden border-2 border-teal-600/60 shadow-md"></div>
+          <p class="text-xs text-center text-slate-500 dark:text-slate-400">
+            Carlos Silva • Ofensiva de 4 dias seguidos
+          </p>
+        </div>
+
+        <!-- Abas e Itens -->
+        <div class="md:col-span-7 space-y-4">
+          <div id="avatar-tabs" class="flex flex-wrap gap-1.5"></div>
+          <div id="avatar-items-grid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ESTADO DO ESTUDANTE (Espelha models.py e progresso.py)
+    // =========================================================================
+    const state = {
+      moedas: 45,
+      diasConsecutivos: 3, // Seg, Ter, Qua concluídos; Qui (Hoje) em andamento; Sex = bônus +25
+      tentativasValidasHoje: 2,
+      metaTentativasHoje: 3,
+      diaHojeConcluido: false,
+      escudosDisponiveis: 1,
+      conteudoAtual: 'porcentagem',
+      contextoAtual: 'mercado',
+      exercicioAtivoId: 'porc_merc_1',
+      tentativaAnterior: '',
+      dicaVisualVisivel: false,
+      abaAvatarAtiva: 'fundo',
+      avatar: {
+        pele: '#C68642',
+        cabelo: 'curto_grisalho',
+        oculos: 'leitura',
+        acessorio: 'cafe',
+        roupa: 'camisa_teal',
+        fundo: 'biblioteca'
+      },
+      itensDesbloqueados: [
+        'pele_media', 'pele_escura', 'pele_clara',
+        'cabelo_curto_grisalho', 'cabelo_crespo', 'cabelo_liso',
+        'oculos_leitura', 'oculos_nenhum',
+        'acessorio_cafe', 'acessorio_caderno',
+        'roupa_camisa_teal', 'roupa_jaqueta_azul',
+        'fundo_biblioteca', 'fundo_entardecer'
+      ]
+    };
+
+    // =========================================================================
+    // 2. BANCO DE EXERCÍCIOS CONTEXTUALIZADOS (Conteúdo x Contexto Cotidiano)
+    // =========================================================================
+    const bancoExercicios = {
+      'porcentagem|mercado': [
+        {
+          id: 'porc_merc_1',
+          numero: 1,
+          titulo: 'Desconto no Pix no pacote de arroz',
+          status: 'em_andamento',
+          enunciadoHTML: 'Um saco de arroz de 5 kg custa <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 28,00</strong>. Pagando no Pix você ganha <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">15% de desconto</strong>. Quanto você vai economizar e quanto vai pagar no final?',
+          dicaVisual: {
+            titulo: 'Quebrando 15% de R$ 28,00 em duas partes fáceis:',
+            texto: '10% de R$ 28,00 é só andar uma casa com a vírgula (R$ 2,80). Os outros 5% são exatamente a metade de R$ 2,80!',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-2/3 bg-teal-600 text-white flex items-center justify-center">10% = R$ 2,80</div>
+                <div class="w-1/3 bg-teal-200 dark:bg-teal-800 text-teal-950 dark:text-teal-100 flex items-center justify-center">5% = metade (R$ 1,40)</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Para achar 15% de R$ 28,00 sem complicação, que tal começar descobrindo quanto vale apenas 10% de R$ 28,00?',
+          primeiroMicropasso: 'Vamos começar bem devagar: se você dividir R$ 28,00 por 10 (basta andar a vírgula uma casa para a esquerda), quanto dá 10% de R$ 28,00?',
+          parciais: [
+            {
+              valores: ['2,8', '2.8', '2,80', '2.80'],
+              diagnostico: 'Primeiro passo certo! ✓',
+              explicacao: 'Isso mesmo! 10% de R$ 28,00 dá R$ 2,80.',
+              proximaPergunta: 'Agora que você já tem os 10% (R$ 2,80), quanto vale a metade disso para completar os 5% que faltam?'
+            },
+            {
+              valores: ['1,4', '1.4', '1,40', '1.40'],
+              diagnostico: 'Cálculo dos 5% validado! ✓',
+              explicacao: 'Muito bem! A metade de R$ 2,80 é R$ 1,40.',
+              proximaPergunta: 'Juntando R$ 2,80 + R$ 1,40 você acha o desconto total. Somando isso e tirando de R$ 28,00, quanto fica o valor final no Pix?'
+            },
+            {
+              valores: ['4,2', '4.2', '4,20', '4.20'],
+              diagnostico: 'Valor do desconto exato! ✓',
+              explicacao: 'Perfeito! Você vai economizar R$ 4,20 no desconto.',
+              proximaPergunta: 'Agora falta só o último passo: tirando esses R$ 4,20 dos R$ 28,00 originais, quanto você vai pagar no caixa?'
+            }
+          ],
+          finais: ['23,8', '23.8', '23,80', '23.80'],
+          resumoConclusao: 'Você calculou os 15% de desconto (R$ 4,20) e encontrou o valor final de R$ 23,80 no Pix!'
+        },
+        {
+          id: 'porc_merc_2',
+          numero: 2,
+          titulo: 'Compra mensal com vale-alimentação',
+          status: 'nao_iniciado',
+          enunciadoHTML: 'Você tem <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 200,00</strong> no cartão alimentação e já gastou <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">40%</strong> desse valor na feira. Quantos reais ainda sobram no cartão?',
+          dicaVisual: {
+            titulo: 'Visualizando 40% gastos de R$ 200,00:',
+            texto: 'Cada 10% de R$ 200,00 vale R$ 20,00. Se você gastou 40% (quatro blocos de 10%), quanto foi gasto e quanto sobrou?',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-2/5 bg-amber-500 text-white flex items-center justify-center">40% Gasto</div>
+                <div class="w-3/5 bg-teal-600 text-white flex items-center justify-center">60% Sobra no cartão</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Para saber quanto sobrou, primeiro podemos descobrir quanto vale 10% de R$ 200,00. Quanto dá?',
+          primeiroMicropasso: 'Divida R$ 200,00 em 10 partes iguais (tire um zero do 200). Quanto vale cada parte de 10%?',
+          parciais: [
+            {
+              valores: ['20', '20,00', '20.00'],
+              diagnostico: '10% calculado com sucesso! ✓',
+              explicacao: 'Exato! 10% de R$ 200,00 são R$ 20,00.',
+              proximaPergunta: 'Como foram gastos 40% (4 vezes 10%), quanto dá 4 × R$ 20,00 e quanto sobra dos R$ 200,00?'
+            },
+            {
+              valores: ['80', '80,00', '80.00'],
+              diagnostico: 'Valor gasto encontrado! ✓',
+              explicacao: 'Isso mesmo, você gastou R$ 80,00 na feira.',
+              proximaPergunta: 'Tirando esses R$ 80,00 gastos dos R$ 200,00 iniciais, quantos reais ainda restam no cartão?'
+            }
+          ],
+          finais: ['120', '120,00', '120.00'],
+          resumoConclusao: 'Você descobriu que R$ 80,00 foram gastos (40%) e restam R$ 120,00 no cartão!'
+        },
+        {
+          id: 'porc_merc_3',
+          numero: 3,
+          titulo: 'Aumento no preço do café',
+          status: 'concluido',
+          enunciadoHTML: 'O pacote de café custava <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 16,00</strong> e teve um reajuste de <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">25%</strong>. Qual passou a ser o novo preço do café?',
+          dicaVisual: {
+            titulo: '25% é o mesmo que dividir em 4 partes iguais (um quarto):',
+            texto: 'Dividindo R$ 16,00 por 4, cada parte vale R$ 4,00.',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-4/5 bg-slate-700 text-white flex items-center justify-center">Preço antigo: R$ 16,00</div>
+                <div class="w-1/5 bg-amber-500 text-white flex items-center justify-center">+25%</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Lembrando que 25% é um quarto (dividir por 4), quanto dá 25% de R$ 16,00?',
+          primeiroMicropasso: 'Divida R$ 16,00 por 4 para descobrir quanto aumentou o café.',
+          parciais: [
+            {
+              valores: ['4', '4,00', '4.00'],
+              diagnostico: 'Valor do aumento certo! ✓',
+              explicacao: 'Isso! Aumentou R$ 4,00.',
+              proximaPergunta: 'Somando R$ 16,00 + R$ 4,00, qual é o novo preço?'
+            }
+          ],
+          finais: ['20', '20,00', '20.00'],
+          resumoConclusao: 'Exercício concluído! O novo preço do café é R$ 20,00.'
+        }
+      ],
+
+      'porcentagem|casa': [
+        {
+          id: 'porc_casa_1',
+          numero: 1,
+          titulo: 'Multa de atraso na conta de luz',
+          status: 'em_andamento',
+          enunciadoHTML: 'A conta de energia veio <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 150,00</strong>, mas passou do vencimento e terá um acréscimo de <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">10%</strong>. Qual será o novo valor da conta?',
+          dicaVisual: {
+            titulo: 'Conta original + 10% de acréscimo:',
+            texto: '10% de R$ 150,00 é R$ 15,00. Como é um acréscimo, somamos ao valor original.',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-4/5 bg-teal-600 text-white flex items-center justify-center">Conta: R$ 150,00</div>
+                <div class="w-1/5 bg-amber-500 text-white flex items-center justify-center">+10%</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Qual é o primeiro passo para descobrir quanto vale 10% de R$ 150,00?',
+          primeiroMicropasso: 'Para calcular 10% de R$ 150,00, divida 150 por 10. Quanto dá?',
+          parciais: [
+            {
+              valores: ['15', '15,00', '15.00'],
+              diagnostico: 'Valor do acréscimo encontrado! ✓',
+              explicacao: 'Perfeito! Os 10% dão R$ 15,00.',
+              proximaPergunta: 'Agora some R$ 150,00 + R$ 15,00. Qual será o total a pagar?'
+            }
+          ],
+          finais: ['165', '165,00', '165.00'],
+          resumoConclusao: 'Você calculou os 10% (R$ 15,00) e somou corretamente para chegar a R$ 165,00!'
+        },
+        {
+          id: 'porc_casa_2',
+          numero: 2,
+          titulo: 'Desconto na quitação do aluguel',
+          status: 'nao_iniciado',
+          enunciadoHTML: 'O aluguel mensal é <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 800,00</strong>. Pagando até o dia 5, há <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">5% de desconto</strong>. Quanto você paga pagando em dia?',
+          dicaVisual: {
+            titulo: 'Achando 5% através de 10%:',
+            texto: '10% de R$ 800,00 = R$ 80,00. Como 5% é a metade de 10%, o desconto será R$ 40,00.',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-4/5 bg-teal-600 text-white flex items-center justify-center">Valor a pagar (95%)</div>
+                <div class="w-1/5 bg-amber-500 text-white flex items-center justify-center">-5%</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Se 10% de R$ 800,00 vale R$ 80,00, quanto vale a metade disso (5%)?',
+          primeiroMicropasso: 'Divida R$ 80,00 por 2 para achar o desconto de 5%.',
+          parciais: [
+            {
+              valores: ['40', '40,00', '40.00'],
+              diagnostico: 'Desconto de 5% certo! ✓',
+              explicacao: 'Isso! O desconto é de R$ 40,00.',
+              proximaPergunta: 'Subtraindo R$ 40,00 de R$ 800,00, quanto você paga de aluguel?'
+            }
+          ],
+          finais: ['760', '760,00', '760.00'],
+          resumoConclusao: 'Com R$ 40,00 de desconto, o aluguel fica em R$ 760,00!'
+        },
+        {
+          id: 'porc_casa_3',
+          numero: 3,
+          titulo: 'Reserva para manutenção da casa',
+          status: 'nao_iniciado',
+          enunciadoHTML: 'De uma renda mensal de <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 1.800,00</strong>, você decidiu guardar <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">10%</strong> para emergências. Quanto vai guardar por mês?',
+          dicaVisual: {
+            titulo: '10% é um décimo do valor:',
+            texto: 'Basta dividir R$ 1.800,00 por 10.',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-1/6 bg-emerald-600 text-white flex items-center justify-center">10% Reserva</div>
+                <div class="w-5/6 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 flex items-center justify-center">90% Despesas</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Como você calcula 10% de R$ 1.800,00?',
+          primeiroMicropasso: 'Tire um zero do final de 1.800 para dividir por 10.',
+          parciais: [],
+          finais: ['180', '180,00', '180.00'],
+          resumoConclusao: 'Você vai guardar R$ 180,00 por mês para emergências!'
+        }
+      ],
+
+      'porcentagem|trabalho': [
+        {
+          id: 'porc_trab_1',
+          numero: 1,
+          titulo: 'Valor da hora extra com adicional de 50%',
+          status: 'em_andamento',
+          enunciadoHTML: 'Sua hora normal de trabalho vale <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 14,00</strong>. A hora extra paga <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">50% a mais</strong>. Quanto você recebe por 1 hora extra?',
+          dicaVisual: {
+            titulo: '50% significa exatamente a metade:',
+            texto: '1 hora extra = R$ 14,00 (hora normal) + metade de R$ 14,00.',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-2/3 bg-teal-600 text-white flex items-center justify-center">Hora normal: R$ 14,00</div>
+                <div class="w-1/3 bg-amber-500 text-white flex items-center justify-center">+50% (metade)</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Quanto vale o adicional de 50% (a metade) sobre R$ 14,00?',
+          primeiroMicropasso: 'Calcule primeiro a metade de R$ 14,00.',
+          parciais: [
+            {
+              valores: ['7', '7,00', '7.00'],
+              diagnostico: 'Adicional de 50% certo! ✓',
+              explicacao: 'Isso mesmo! O adicional vale R$ 7,00.',
+              proximaPergunta: 'Somando R$ 14,00 + R$ 7,00, quanto dá o valor total de 1 hora extra?'
+            }
+          ],
+          finais: ['21', '21,00', '21.00'],
+          resumoConclusao: 'Cada hora extra com 50% de adicional vale R$ 21,00!'
+        },
+        {
+          id: 'porc_trab_2',
+          numero: 2,
+          titulo: 'Comissão de vendas da semana',
+          status: 'nao_iniciado',
+          enunciadoHTML: 'Você vendeu <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 1.200,00</strong> em produtos e ganha <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">5% de comissão</strong>. Quanto vai receber de comissão?',
+          dicaVisual: {
+            titulo: '5% é a metade de 10%:',
+            texto: '10% de R$ 1.200,00 = R$ 120,00. A metade disso é a sua comissão.',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-1/2 bg-teal-600 text-white flex items-center justify-center">10% = R$ 120,00</div>
+                <div class="w-1/2 bg-amber-500 text-white flex items-center justify-center">5% = metade</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Quanto vale 10% de R$ 1.200,00 para usarmos de base?',
+          primeiroMicropasso: 'Divida 1.200 por 10 primeiro.',
+          parciais: [
+            {
+              valores: ['120', '120,00', '120.00'],
+              diagnostico: 'Base de 10% encontrada! ✓',
+              explicacao: 'Exato, 10% é R$ 120,00.',
+              proximaPergunta: 'Agora pegue a metade de R$ 120,00 para achar os 5% de comissão.'
+            }
+          ],
+          finais: ['60', '60,00', '60.00'],
+          resumoConclusao: 'Sua comissão de 5% sobre R$ 1.200,00 é de R$ 60,00!'
+        },
+        {
+          id: 'porc_trab_3',
+          numero: 3,
+          titulo: 'Desconto de vale-transporte no salário',
+          status: 'nao_iniciado',
+          enunciadoHTML: 'Sobre um salário de <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 1.500,00</strong>, a empresa desconta <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">6%</strong> de vale-transporte. Qual é o valor desse desconto?',
+          dicaVisual: {
+            titulo: 'Calculando 1% e multiplicando por 6:',
+            texto: '1% de R$ 1.500,00 vale R$ 15,00. Se 1% é R$ 15,00, quanto dá 6% (6 × 15)?',
+            barraHTML: `
+              <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                <div class="w-1/5 bg-amber-500 text-white flex items-center justify-center">6% VT</div>
+                <div class="w-4/5 bg-teal-600 text-white flex items-center justify-center">Salário base: R$ 1.500,00</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Se 1% de R$ 1.500,00 é R$ 15,00, quanto dá 6 vezes R$ 15,00?',
+          primeiroMicropasso: 'Multiplique R$ 15,00 por 6 (ou some 15 seis vezes).',
+          parciais: [
+            {
+              valores: ['15', '15,00'],
+              diagnostico: '1% identificado! ✓',
+              explicacao: 'Isso, 1% é R$ 15,00.',
+              proximaPergunta: 'Agora multiplique R$ 15,00 por 6.'
+            }
+          ],
+          finais: ['90', '90,00', '90.00'],
+          resumoConclusao: 'O desconto de 6% de vale-transporte é R$ 90,00!'
+        }
+      ],
+
+      'regra_de_tres|mercado': [
+        {
+          id: 'r3_merc_1',
+          numero: 1,
+          titulo: 'Proporção no preço da carne moída',
+          status: 'em_andamento',
+          enunciadoHTML: 'Se <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">2 kg</strong> de carne moída custam <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">R$ 54,00</strong>, quanto você vai pagar por <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">3 kg</strong>?',
+          dicaVisual: {
+            titulo: 'Descobrindo o preço de 1 kg primeiro:',
+            texto: 'Se 2 kg custam R$ 54,00, 1 kg custa a metade (R$ 27,00). Depois é só multiplicar por 3!',
+            barraHTML: `
+              <div class="grid grid-cols-3 gap-1.5 text-center text-xs font-semibold">
+                <div class="p-2 rounded-xl bg-teal-600 text-white">1 kg = R$ 27</div>
+                <div class="p-2 rounded-xl bg-teal-600 text-white">1 kg = R$ 27</div>
+                <div class="p-2 rounded-xl bg-amber-500 text-white">+ 1 kg = ?</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Antes de calcular 3 kg, quanto custa apenas 1 kg dessa carne?',
+          primeiroMicropasso: 'Divida R$ 54,00 por 2 para achar o preço de 1 kg.',
+          parciais: [
+            {
+              valores: ['27', '27,00', '27.00'],
+              diagnostico: 'Preço de 1 kg certo! ✓',
+              explicacao: 'Muito bem! 1 kg custa R$ 27,00.',
+              proximaPergunta: 'Agora que você sabe que 1 kg é R$ 27,00, quanto custam 3 kg (27 × 3 ou 54 + 27)?'
+            }
+          ],
+          finais: ['81', '81,00', '81.00'],
+          resumoConclusao: '3 kg de carne moída custam R$ 81,00!'
+        },
+        {
+          id: 'r3_merc_2',
+          numero: 2,
+          titulo: 'Rendimento de suco concentrado',
+          status: 'nao_iniciado',
+          enunciadoHTML: 'Uma garrafa de <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">500 ml</strong> de suco rende <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">4 litros</strong> de refresco. Quantos litros rendem <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">1.500 ml</strong> (3 garrafas)?',
+          dicaVisual: {
+            titulo: 'Proporção direta:',
+            texto: '1.500 ml é exatamente 3 vezes 500 ml.',
+            barraHTML: `
+              <div class="grid grid-cols-3 gap-1.5 text-center text-xs font-semibold">
+                <div class="p-2 rounded-xl bg-teal-600 text-white">500 ml → 4 L</div>
+                <div class="p-2 rounded-xl bg-teal-600 text-white">500 ml → 4 L</div>
+                <div class="p-2 rounded-xl bg-teal-600 text-white">500 ml → 4 L</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Se 500 ml rendem 4 litros, quanto rendem 3 garrafas iguais?',
+          primeiroMicropasso: 'Multiplique 4 litros por 3 garrafas.',
+          parciais: [],
+          finais: ['12', '12 litros', '12l'],
+          resumoConclusao: '1.500 ml rendem 12 litros de suco!'
+        },
+        {
+          id: 'r3_merc_3',
+          numero: 3,
+          titulo: 'Bandeja de ovos na promoção',
+          status: 'nao_iniciado',
+          enunciadoHTML: 'Uma cartela com <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">30 ovos</strong> custa <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">R$ 21,00</strong>. Mantendo a mesma proporção, quanto custam <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">10 ovos</strong>?',
+          dicaVisual: {
+            titulo: '10 ovos é um terço de 30 ovos:',
+            texto: 'Dividindo 30 por 3 dá 10. Então dividimos R$ 21,00 por 3 também!',
+            barraHTML: `
+              <div class="grid grid-cols-3 gap-1.5 text-center text-xs font-semibold">
+                <div class="p-2 rounded-xl bg-amber-500 text-white">10 ovos = ?</div>
+                <div class="p-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">10 ovos</div>
+                <div class="p-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">10 ovos</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Como 10 ovos é a terça parte de 30 ovos, por quanto devemos dividir R$ 21,00?',
+          primeiroMicropasso: 'Divida R$ 21,00 por 3.',
+          parciais: [],
+          finais: ['7', '7,00', '7.00'],
+          resumoConclusao: '10 ovos saem por R$ 7,00 na mesma proporção!'
+        }
+      ],
+
+      'fracoes_medidas|casa': [
+        {
+          id: 'frac_casa_1',
+          numero: 1,
+          titulo: 'Mistura de tinta para pintar a parede',
+          status: 'em_andamento',
+          enunciadoHTML: 'A lata pede para misturar <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">1/4 de litro</strong> (250 ml) de água para cada galão de tinta. Se você vai usar <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">3 galões</strong>, quantos ml de água vai precisar?',
+          dicaVisual: {
+            titulo: 'Somando 3 partes de 250 ml:',
+            texto: '1/4 de litro = 250 ml. Para 3 galões, somamos 250 ml três vezes.',
+            barraHTML: `
+              <div class="grid grid-cols-4 gap-1.5 text-center text-xs font-semibold">
+                <div class="p-2 rounded-xl bg-teal-600 text-white">250 ml</div>
+                <div class="p-2 rounded-xl bg-teal-600 text-white">250 ml</div>
+                <div class="p-2 rounded-xl bg-teal-600 text-white">250 ml</div>
+                <div class="p-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-500">1 Litro</div>
+              </div>
+            `
+          },
+          perguntaInicial: 'Se cada galão leva 250 ml de água, quanto dá 3 vezes 250 ml?',
+          primeiroMicropasso: 'Some 250 + 250 (dá 500 ml para 2 galões) e junte mais 250 ml.',
+          parciais: [
+            {
+              valores: ['500'],
+              diagnostico: '2 galões calculados! ✓',
+              explicacao: 'Isso, 2 galões usam 500 ml.',
+              proximaPergunta: 'Agora adicione mais 250 ml para o 3º galão.'
+            }
+          ],
+          finais: ['750', '750 ml', '750ml', '0,75'],
+          resumoConclusao: 'Você vai precisar de 750 ml (3/4 de litro) de água!'
+        }
+      ]
+    };
+
+    // Fallback inteligente caso uma combinação não tenha lista própria
+    function obterListaExerciciosAtual() {
+      const chave = `${state.conteudoAtual}|${state.contextoAtual}`;
+      if (bancoExercicios[chave]) return bancoExercicios[chave];
+
+      // Gera adaptação dinâmica mantendo o contexto escolhido
+      const nomesContexto = {
+        mercado: 'Compras no Mercado',
+        casa: 'Contas da Casa',
+        trabalho: 'Salário e Trabalho'
+      };
+      const nomesConteudo = {
+        porcentagem: 'Porcentagem',
+        regra_de_tres: 'Regra de Três',
+        fracoes_medidas: 'Frações e Medidas'
+      };
+
+      if (!bancoExercicios[chave]) {
+        bancoExercicios[chave] = [
+          {
+            id: `${chave}_1`,
+            numero: 1,
+            titulo: `Situação prática de ${nomesConteudo[state.conteudoAtual]} (${nomesContexto[state.contextoAtual]})`,
+            status: 'em_andamento',
+            enunciadoHTML: `No contexto de <strong>${nomesContexto[state.contextoAtual]}</strong>: se <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">4 unidades</strong> custam <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">R$ 48,00</strong>, quanto custam <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">6 unidades</strong>?`,
+            dicaVisual: {
+              titulo: 'Achando o valor unitário primeiro:',
+              texto: 'Divida R$ 48,00 por 4 para descobrir quanto custa 1 unidade (R$ 12,00).',
+              barraHTML: `
+                <div class="flex w-full h-8 rounded-xl overflow-hidden border border-teal-300 dark:border-teal-700 text-xs font-semibold">
+                  <div class="w-2/3 bg-teal-600 text-white flex items-center justify-center">4 unid. = R$ 48,00</div>
+                  <div class="w-1/3 bg-amber-500 text-white flex items-center justify-center">+ 2 unid. = ?</div>
+                </div>
+              `
+            },
+            perguntaInicial: 'Qual é o valor de apenas 1 unidade dividindo R$ 48,00 por 4?',
+            primeiroMicropasso: 'Divida 48 por 4 para achar o valor de cada unidade.',
+            parciais: [
+              {
+                valores: ['12', '12,00', '12.00'],
+                diagnostico: 'Valor unitário certo! ✓',
+                explicacao: 'Isso mesmo! Cada unidade vale R$ 12,00.',
+                proximaPergunta: 'Agora multiplique R$ 12,00 por 6 unidades.'
+              }
+            ],
+            finais: ['72', '72,00', '72.00'],
+            resumoConclusao: '6 unidades custam R$ 72,00!'
+          },
+          {
+            id: `${chave}_2`,
+            numero: 2,
+            titulo: `Divisão proporcional em ${nomesContexto[state.contextoAtual]}`,
+            status: 'nao_iniciado',
+            enunciadoHTML: 'Uma despesa de <strong class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-200">R$ 180,00</strong> será dividida igualmente entre <strong class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200">3 partes</strong>. Quanto cabe a cada parte?',
+            dicaVisual: {
+              titulo: 'Dividindo 180 em 3 partes:',
+              texto: 'Pense em 18 dividido por 3 (que dá 6) e coloque o zero de volta (60).',
+              barraHTML: `
+                <div class="grid grid-cols-3 gap-1.5 text-center text-xs font-semibold">
+                  <div class="p-2 rounded-xl bg-teal-600 text-white">Parte 1</div>
+                  <div class="p-2 rounded-xl bg-teal-600 text-white">Parte 2</div>
+                  <div class="p-2 rounded-xl bg-teal-600 text-white">Parte 3</div>
+                </div>
+              `
+            },
+            perguntaInicial: 'Quanto dá R$ 180,00 dividido por 3?',
+            primeiroMicropasso: 'Divida 18 por 3 e acrescente um zero.',
+            parciais: [],
+            finais: ['60', '60,00', '60.00'],
+            resumoConclusao: 'Cada parte fica com R$ 60,00!'
+          }
+        ];
+      }
+      return bancoExercicios[chave];
+    }
+
+    function obterExercicioAtivo() {
+      const lista = obterListaExerciciosAtual();
+      return lista.find(e => e.id === state.exercicioAtivoId) || lista[0];
+    }
+
+    // =========================================================================
+    // 3. AVATAR SVG PERSONALIZÁVEL (Pele, Cabelo, Óculos, Acessório, Roupa, Fundo)
+    // =========================================================================
+    const catalogoAvatar = {
+      fundo: {
+        label: 'Fundo',
+        itens: [
+          { id: 'fundo_biblioteca', val: 'biblioteca', nome: 'Biblioteca Calma', preco: 0 },
+          { id: 'fundo_entardecer', val: 'entardecer', nome: 'Entardecer Quente', preco: 0 },
+          { id: 'fundo_noite', val: 'noite', nome: 'Céu Estrelado', preco: 15 },
+          { id: 'fundo_oficina', val: 'oficina', nome: 'Oficina & Projeto', preco: 20 }
+        ]
+      },
+      acessorio: {
+        label: 'Acessórios',
+        itens: [
+          { id: 'acessorio_cafe', val: 'cafe', nome: 'Caneca de Café', preco: 0 },
+          { id: 'acessorio_caderno', val: 'caderno', nome: 'Caderno & Caneta', preco: 0 },
+          { id: 'acessorio_fone', val: 'fone', nome: 'Fone de Ouvido', preco: 15 }
+        ]
+      },
+      roupa: {
+        label: 'Roupas',
+        itens: [
+          { id: 'roupa_camisa_teal', val: 'camisa_teal', nome: 'Camisa Verde-Água', preco: 0 },
+          { id: 'roupa_jaqueta_azul', val: 'jaqueta_azul', nome: 'Jaqueta Azul', preco: 0 },
+          { id: 'roupa_jaleco', val: 'jaleco', nome: 'Jaleco Profissional', preco: 20 }
+        ]
+      },
+      oculos: {
+        label: 'Óculos',
+        itens: [
+          { id: 'oculos_leitura', val: 'leitura', nome: 'Óculos de Leitura', preco: 0 },
+          { id: 'oculos_nenhum', val: 'nenhum', nome: 'Sem Óculos', preco: 0 }
+        ]
+      },
+      cabelo: {
+        label: 'Cabelo',
+        itens: [
+          { id: 'cabelo_curto_grisalho', val: 'curto_grisalho', nome: 'Curto com Grisalhos', preco: 0 },
+          { id: 'cabelo_crespo', val: 'crespo', nome: 'Crespo Curto', preco: 0 },
+          { id: 'cabelo_liso', val: 'liso', nome: 'Liso Repartido', preco: 0 }
+        ]
+      },
+      pele: {
+        label: 'Tom de Pele',
+        itens: [
+          { id: 'pele_media', val: '#C68642', nome: 'Pele Morena', preco: 0 },
+          { id: 'pele_escura', val: '#7C4A27', nome: 'Pele Negra', preco: 0 },
+          { id: 'pele_clara', val: '#F1C27D', nome: 'Pele Clara', preco: 0 }
+        ]
+      }
+    };
+
+    function gerarAvatarSVG() {
+      const a = state.avatar;
+
+      // Fundo
+      let bg = `<rect width="120" height="120" fill="#E2E8F0"/>`;
+      if (a.fundo === 'biblioteca') {
+        bg = `
+          <rect width="120" height="120" fill="#E6F4F1"/>
+          <rect x="12" y="20" width="96" height="6" rx="2" fill="#99F6E4"/>
+          <rect x="18" y="8" width="8" height="12" rx="1" fill="#0D9488"/>
+          <rect x="28" y="10" width="9" height="10" rx="1" fill="#D97706"/>
+          <rect x="82" y="9" width="8" height="11" rx="1" fill="#0284C7"/>
+        `;
+      } else if (a.fundo === 'entardecer') {
+        bg = `
+          <rect width="120" height="120" fill="#FEF3C7"/>
+          <circle cx="90" cy="30" r="16" fill="#FDBA74" opacity="0.7"/>
+        `;
+      } else if (a.fundo === 'noite') {
+        bg = `
+          <rect width="120" height="120" fill="#0F172A"/>
+          <circle cx="24" cy="24" r="2" fill="#FDE047"/>
+          <circle cx="94" cy="20" r="2.5" fill="#FDE047"/>
+          <circle cx="84" cy="40" r="1.5" fill="#E2E8F0"/>
+        `;
+      } else if (a.fundo === 'oficina') {
+        bg = `
+          <rect width="120" height="120" fill="#EFF6FF"/>
+          <path d="M10 100 L110 100" stroke="#93C5FD" stroke-width="2" stroke-dasharray="4 3"/>
+        `;
+      }
+
+      // Roupa
+      let roupa = `<path d="M24 120 C24 88, 96 88, 96 120 Z" fill="#0D9488"/>`;
+      if (a.roupa === 'jaqueta_azul') {
+        roupa = `
+          <path d="M22 120 C22 87, 98 87, 98 120 Z" fill="#2563EB"/>
+          <rect x="53" y="90" width="14" height="30" fill="#F8FAFC"/>
+        `;
+      } else if (a.roupa === 'jaleco') {
+        roupa = `
+          <path d="M22 120 C22 87, 98 87, 98 120 Z" fill="#FFFFFF"/>
+          <path d="M50 90 L60 108 L70 90" fill="#0284C7"/>
+        `;
+      }
+
+      // Cabelo
+      let cabelo = `
+        <path d="M38 52 C37 28, 83 28, 82 52 C78 39, 42 39, 38 52 Z" fill="#334155"/>
+        <path d="M38 50 C39 45, 43 43, 45 47" stroke="#94A3B8" stroke-width="2" fill="none" stroke-linecap="round"/>
+      `;
+      if (a.cabelo === 'crespo') {
+        cabelo = `
+          <circle cx="44" cy="36" r="10" fill="#1E293B"/>
+          <circle cx="60" cy="32" r="11" fill="#1E293B"/>
+          <circle cx="76" cy="36" r="10" fill="#1E293B"/>
+        `;
+      } else if (a.cabelo === 'liso') {
+        cabelo = `<path d="M37 54 C36 26, 84 26, 83 54 C76 42, 48 40, 37 54 Z" fill="#1E293B"/>`;
+      }
+
+      // Óculos
+      const oculos = a.oculos === 'leitura' ? `
+        <g stroke="#1E293B" stroke-width="2" fill="rgba(255,255,255,0.2)">
+          <rect x="43" y="53" width="13" height="9" rx="2.5"/>
+          <rect x="64" y="53" width="13" height="9" rx="2.5"/>
+          <line x1="56" y1="57" x2="64" y2="57"/>
+        </g>
+      ` : '';
+
+      // Acessório
+      let acessorio = '';
+      if (a.acessorio === 'cafe') {
+        acessorio = `
+          <g transform="translate(82, 92)">
+            <rect x="0" y="4" width="16" height="18" rx="3" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+            <path d="M16 8 H20 A3 3 0 0 1 20 17 H16" fill="none" stroke="#94A3B8" stroke-width="2"/>
+          </g>
+        `;
+      } else if (a.acessorio === 'caderno') {
+        acessorio = `
+          <g transform="translate(18, 94)">
+            <rect x="0" y="0" width="22" height="18" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+            <line x1="5" y1="6" x2="17" y2="6" stroke="#D97706" stroke-width="1.5"/>
+            <line x1="5" y1="11" x2="14" y2="11" stroke="#D97706" stroke-width="1.5"/>
+          </g>
+        `;
+      } else if (a.acessorio === 'fone') {
+        acessorio = `
+          <path d="M36 56 C36 26, 84 26, 84 56" fill="none" stroke="#0D9488" stroke-width="4"/>
+          <rect x="33" y="50" width="6" height="13" rx="3" fill="#0F172A"/>
+          <rect x="81" y="50" width="6" height="13" rx="3" fill="#0F172A"/>
+        `;
+      }
+
+      return `
+        <svg viewBox="0 0 120 120" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+          ${bg}
+          <rect x="52" y="76" width="16" height="18" rx="5" fill="${a.pele}"/>
+          ${roupa}
+          <rect x="40" y="34" width="40" height="46" rx="19" fill="${a.pele}"/>
+          ${cabelo}
+          <circle cx="50" cy="57" r="2.3" fill="#1E293B"/>
+          <circle cx="70" cy="57" r="2.3" fill="#1E293B"/>
+          ${oculos}
+          <path d="M53 69 Q60 74 67 69" stroke="#7C2D12" stroke-width="2" stroke-linecap="round" fill="none"/>
+          ${acessorio}
+        </svg>
+      `;
+    }
+
+    function atualizarAvataresNaTela() {
+      const svg = gerarAvatarSVG();
+      document.getElementById('header-avatar-svg').innerHTML = svg;
+      const modalPrev = document.getElementById('modal-avatar-preview');
+      if (modalPrev) modalPrev.innerHTML = svg;
+    }
+
+    // =========================================================================
+    // 4. RENDERIZAÇÃO DO CABEÇALHO (Ofensiva 5 Dias + Moedas)
+    // =========================================================================
+    function renderizarCabecalhoGamificacao() {
+      const dias = [
+        { nome: 'Seg', status: 'feito' },
+        { nome: 'Ter', status: 'feito' },
+        { nome: 'Qua', status: 'feito' },
+        { nome: 'Qui', status: state.diaHojeConcluido ? 'feito' : 'hoje' },
+        { nome: 'Sex', status: 'bonus' }
+      ];
+
+      const container = document.getElementById('streak-days-container');
+      container.innerHTML = dias.map(d => {
+        if (d.status === 'feito') {
+          return `<span class="px-2 py-1 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1" title="Dia construtivo concluído">${d.nome} ✓</span>`;
+        }
+        if (d.status === 'hoje') {
+          return `<span class="px-2 py-1 rounded-xl bg-teal-50 dark:bg-teal-950 border border-teal-500 text-teal-800 dark:text-teal-200 text-xs font-semibold" title="Dia atual (4º dia consecutivo)">${d.nome} (Hoje)</span>`;
+        }
+        return `<span class="px-2 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold" title="Complete 5 dias seguidos para ganhar +25 moedas">${d.nome} +25 🪙</span>`;
+      }).join('');
+
+      document.getElementById('coin-value').textContent = state.moedas;
+      const modalCoin = document.getElementById('modal-coin-balance');
+      if (modalCoin) modalCoin.textContent = state.moedas;
+    }
+
+    function atualizarMetaDiaria() {
+      const countEl = document.getElementById('daily-goal-count');
+      const barEl = document.getElementById('daily-goal-bar');
+      const hintEl = document.getElementById('daily-goal-hint');
+
+      const pct = Math.min(100, (state.tentativasValidasHoje / state.metaTentativasHoje) * 100);
+      barEl.style.width = `${pct}%`;
+
+      if (state.diaHojeConcluido) {
+        countEl.textContent = `3 de 3 tentativas válidas ✓`;
+        hintEl.innerHTML = `Você fechou o <strong>4º dia seguido</strong> e ganhou +10 moedas! Amanhã (Sex) vale bônus de <strong>+25 moedas</strong>.`;
+      } else {
+        const faltam = state.metaTentativasHoje - state.tentativasValidasHoje;
+        countEl.textContent = `${state.tentativasValidasHoje} de ${state.metaTentativasHoje} tentativas válidas`;
+        hintEl.innerHTML = `Envie mais ${faltam} tentativa${faltam > 1 ? 's' : ''} de raciocínio hoje para fechar o <strong>4º dia seguido</strong> e ganhar +10 moedas.`;
+      }
+    }
+
+    // =========================================================================
+    // 5. LISTA DE EXERCÍCIOS & FOLHA DE RESOLUÇÃO
+    // =========================================================================
+    function renderizarListaExercicios() {
+      const lista = obterListaExerciciosAtual();
+      const container = document.getElementById('exercises-list');
+      const selConteudo = document.getElementById('select-conteudo');
+      const selContexto = document.getElementById('select-contexto');
+
+      const labelCont = selConteudo.options[selConteudo.selectedIndex].text;
+      const labelCtx = selContexto.options[selContexto.selectedIndex].text;
+      document.getElementById('lista-subtitulo').textContent = `${labelCont} • ${labelCtx}`;
+
+      const feitos = lista.filter(e => e.status === 'concluido').length;
+      document.getElementById('progresso-lista-badge').textContent = `${feitos}/${lista.length} feitos`;
+
+      container.innerHTML = '';
+      lista.forEach(ex => {
+        const ativo = ex.id === state.exercicioAtivoId;
+
+        let statusBadge = '';
+        if (ex.status === 'concluido') {
+          statusBadge = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">Concluído ✓</span>`;
+        } else if (ex.status === 'em_andamento') {
+          statusBadge = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Em andamento</span>`;
+        } else {
+          statusBadge = `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Não iniciado</span>`;
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = ativo
+          ? 'w-full text-left p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border-2 border-teal-600 dark:border-teal-500 transition space-y-1.5'
+          : 'w-full text-left p-3.5 rounded-2xl bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 transition space-y-1.5';
+
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wide ${ativo ? 'text-teal-700 dark:text-teal-300' : 'text-slate-500 dark:text-slate-400'}">
+              Exercício ${ex.numero}
+            </span>
+            ${statusBadge}
+          </div>
+          <p class="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+            ${ex.titulo}
+          </p>
+        `;
+
+        btn.onclick = () => selecionarExercicio(ex.id);
+        container.appendChild(btn);
+      });
+    }
+
+    function selecionarExercicio(id) {
+      state.exercicioAtivoId = id;
+      state.tentativaAnterior = '';
+      state.dicaVisualVisivel = false;
+      document.getElementById('visual-hint-box').classList.add('hidden');
+      document.getElementById('student-answer-input').value = '';
+      document.getElementById('prev-attempt-box').classList.add('hidden');
+      document.getElementById('btn-prev-attempt').classList.add('hidden');
+
+      renderizarListaExercicios();
+      carregarExercicioNaFolha();
+    }
+
+    function carregarExercicioNaFolha() {
+      const ex = obterExercicioAtivo();
+      const selConteudo = document.getElementById('select-conteudo');
+      const selContexto = document.getElementById('select-contexto');
+      const labelCont = selConteudo.options[selConteudo.selectedIndex].text;
+      const labelCtx = selContexto.options[selContexto.selectedIndex].text;
+
+      document.getElementById('ex-number-badge').textContent = `Exercício ${ex.numero}`;
+      document.getElementById('ex-tags-badge').textContent = `${labelCont} • ${labelCtx}`;
+      document.getElementById('ex-title').textContent = ex.titulo;
+      document.getElementById('ex-statement').innerHTML = ex.enunciadoHTML;
+
+      // Dica Visual
+      document.getElementById('visual-hint-title').textContent = ex.dicaVisual.titulo;
+      document.getElementById('visual-hint-bar').innerHTML = ex.dicaVisual.barraHTML;
+      document.getElementById('visual-hint-text').textContent = ex.dicaVisual.texto;
+
+      // Estado inicial do Bloco 3 (Orientação do Tutor)
+      const bannerConcluido = document.getElementById('exercise-completed-banner');
+      if (ex.status === 'concluido') {
+        atualizarOrientacaoTutor({
+          diagnostico: 'Exercício já concluído ✓',
+          regra: 'Registro salvo em progresso.py',
+          explicacao: ex.resumoConclusao,
+          pergunta: 'Você pode avançar para o próximo exercício da lista à esquerda ou refazer este para praticar.',
+          tipo: 'sucesso'
+        });
+        document.getElementById('completion-summary').textContent = ex.resumoConclusao;
+        bannerConcluido.classList.remove('hidden');
+      } else {
+        bannerConcluido.classList.add('hidden');
+        atualizarOrientacaoTutor({
+          diagnostico: 'Pronto para começar • Passo 1',
+          regra: 'Fluxo: Diagnosticador → Tutor → Revisor',
+          explicacao: 'Leia o enunciado acima com calma. Escreva no campo acima sua resposta ou o primeiro cálculo que você pensou.',
+          pergunta: ex.perguntaInicial,
+          tipo: 'neutro'
+        });
+      }
+    }
+
+    function alterarContexto() {
+      state.conteudoAtual = document.getElementById('select-conteudo').value;
+      state.contextoAtual = document.getElementById('select-contexto').value;
+      const lista = obterListaExerciciosAtual();
+      state.exercicioAtivoId = lista[0].id;
+      selecionarExercicio(state.exercicioAtivoId);
+    }
+
+    // =========================================================================
+    // 6. MOTOR DE REGRAS (reflexo.py R1/R2/R4/R5/R6 -> Diagnosticador -> Revisor)
+    // =========================================================================
+    function normalizarTextoNumero(str) {
+      return str.toLowerCase().replace(/r\$/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function enviarTentativaAluno() {
+      const inputEl = document.getElementById('student-answer-input');
+      const textoBruto = inputEl.value.trim();
+
+      // REGRA R2: Mensagem vazia
+      if (!textoBruto) {
+        atualizarOrientacaoTutor({
+          diagnostico: 'Campo vazio (Regra R2)',
+          regra: 'Triagem local • reflexo.py',
+          explicacao: 'Você ainda não escreveu nada no campo de resposta. Não tem problema se não souber a conta inteira — coloque apenas o primeiro número que você pensou.',
+          pergunta: obterExercicioAtivo().primeiroMicropasso,
+          tipo: 'alerta'
+        });
+        inputEl.focus();
+        return;
+      }
+
+      const textoLower = textoBruto.toLowerCase();
+
+      // REGRA R1: Crise emocional detectada no texto
+      if (/(desistir|não aguento|nao aguento|chorando|crise|pânico|panico|morrer|suicid)/.test(textoLower)) {
+        acionarApoioImediatoR1();
+        return;
+      }
+
+      // REGRA R4: Desânimo ou travamento digitado no texto
+      if (/(não sei|nao sei|não consigo|nao consigo|difícil|dificil|burro|travado|desisto)/.test(textoLower)) {
+        registrarTentativaAnterior(textoBruto);
+        acionarEstouTravadoR4();
+        return;
+      }
+
+      // REGRA R5: Pedido de resposta pronta digitado no texto
+      if (/(me dá a resposta|me da a resposta|qual a resposta|fala logo|só o resultado|so o resultado)/.test(textoLower)) {
+        registrarTentativaAnterior(textoBruto);
+        acionarPedirRespostaR5();
+        return;
+      }
+
+      // REGRA R6: Dúvida, número ou tentativa -> Diagnosticador + Tutor + Revisor
+      registrarTentativaAnterior(textoBruto);
+      const ex = obterExercicioAtivo();
+      const limpo = normalizarTextoNumero(textoBruto);
+
+      // 1. Verifica se acertou a resposta FINAL do exercício
+      const acertouFinal = ex.finais.some(val => {
+        const regex = new RegExp(`(^|[^0-9])${val.replace('.', '\\.')}([^0-9]|$)`);
+        return regex.test(limpo);
+      });
+
+      if (acertouFinal) {
+        const eraNovo = ex.status !== 'concluido';
+        ex.status = 'concluido';
+
+        if (eraNovo) {
+          concederMoedas(5, '+5 moedas ganhas! Exercício concluído ✓');
+          avancarMetaDiaria();
+        }
+
+        atualizarOrientacaoTutor({
+          diagnostico: 'Raciocínio completo e correto! ✓',
+          regra: 'Validado pelo Diagnosticador & Revisor',
+          explicacao: `Excelente trabalho! Você chegou exatamente ao resultado esperado. ${ex.resumoConclusao}`,
+          pergunta: 'Quer avançar para o próximo exercício da folha ou revisar este cálculo?',
+          tipo: 'sucesso'
+        });
+
+        document.getElementById('completion-summary').textContent = ex.resumoConclusao;
+        document.getElementById('exercise-completed-banner').classList.remove('hidden');
+        renderizarListaExercicios();
+        inputEl.value = '';
+        return;
+      }
+
+      // 2. Verifica se acertou algum PASSO PARCIAL (scaffolding)
+      const parcialEncontrada = ex.parciais.find(p =>
+        p.valores.some(val => {
+          const regex = new RegExp(`(^|[^0-9])${val.replace('.', '\\.')}([^0-9]|$)`);
+          return regex.test(limpo);
+        })
+      );
+
+      if (parcialEncontrada) {
+        if (ex.status === 'nao_iniciado') ex.status = 'em_andamento';
+        concederMoedas(5, '+5 moedas! Passo intermediário validado');
+        avancarMetaDiaria();
+        renderizarListaExercicios();
+
+        atualizarOrientacaoTutor({
+          diagnostico: parcialEncontrada.diagnostico,
+          regra: 'R6 → Diagnosticador → Tutor → Revisor',
+          explicacao: parcialEncontrada.explicacao,
+          pergunta: parcialEncontrada.proximaPergunta,
+          tipo: 'sucesso'
+        });
+        inputEl.value = '';
+        return;
+      }
+
+      // 3. Tentativa numérica/textual ainda incorreta ou incompleta -> Orientação Socrática sem dar resposta
+      if (ex.status === 'nao_iniciado') ex.status = 'em_andamento';
+      avancarMetaDiaria();
+      renderizarListaExercicios();
+
+      atualizarOrientacaoTutor({
+        diagnostico: 'Tentativa analisada • Vamos ajustar um detalhe',
+        regra: 'R6 → Diagnosticador → Tutor → Revisor',
+        explicacao: `Vi que você tentou "${textoBruto}". Você está participando do raciocínio, mas esse valor ainda não fecha a conta. Em vez de fazer tudo de uma vez, vamos quebrar no primeiro passo.`,
+        pergunta: ex.primeiroMicropasso,
+        tipo: 'alerta'
+      });
+    }
+
+    function acionarEstouTravadoR4() {
+      const ex = obterExercicioAtivo();
+      if (ex.status === 'nao_iniciado') ex.status = 'em_andamento';
+      renderizarListaExercicios();
+
+      atualizarOrientacaoTutor({
+        diagnostico: 'Acolhimento e primeiro micropasso (Regra R4)',
+        regra: 'reflexo.py (R4) → Tutor Socrático',
+        explicacao: 'Fique tranquilo, travar faz parte de aprender. Esqueça o problema inteiro por um instante e olhe apenas para a primeira parte bem pequena:',
+        pergunta: ex.primeiroMicropasso,
+        tipo: 'neutro'
+      });
+    }
+
+    function acionarPedirRespostaR5() {
+      const ex = obterExercicioAtivo();
+      atualizarOrientacaoTutor({
+        diagnostico: 'Sem resposta pronta — vamos construir juntos (Regra R5)',
+        regra: 'reflexo.py (R5) → Revisor Socrático',
+        explicacao: 'Eu não entrego a resposta final porque o meu papel é ajudar você a conquistar essa segurança nas contas do dia a dia. Mas eu te ajudo no começo:',
+        pergunta: ex.primeiroMicropasso,
+        tipo: 'alerta'
+      });
+    }
+
+    function acionarApoioImediatoR1() {
+      document.getElementById('modal-r1-apoio').classList.remove('hidden');
+    }
+
+    function fecharModalR1() {
+      document.getElementById('modal-r1-apoio').classList.add('hidden');
+    }
+
+    function atualizarOrientacaoTutor({ diagnostico, regra, explicacao, pergunta, tipo }) {
+      const diagBadge = document.getElementById('diag-badge');
+      const ruleLabel = document.getElementById('rule-trace-label');
+      const expEl = document.getElementById('tutor-explanation');
+      const qEl = document.getElementById('socratic-question');
+      const promptBox = document.getElementById('socratic-prompt-box');
+
+      diagBadge.textContent = diagnostico;
+      ruleLabel.textContent = regra;
+      expEl.textContent = explicacao;
+      qEl.textContent = pergunta;
+
+      if (tipo === 'sucesso') {
+        diagBadge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800';
+        promptBox.className = 'p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 space-y-1';
+      } else if (tipo === 'alerta') {
+        diagBadge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800';
+        promptBox.className = 'p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 space-y-1';
+      } else {
+        diagBadge.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800';
+        promptBox.className = 'p-4 rounded-2xl bg-teal-50/80 dark:bg-teal-950/40 border border-teal-200/90 dark:border-teal-800/70 space-y-1';
+      }
+    }
+
+    function registrarTentativaAnterior(texto) {
+      state.tentativaAnterior = texto;
+      document.getElementById('prev-attempt-text').textContent = `"${texto}"`;
+      document.getElementById('btn-prev-attempt').classList.remove('hidden');
+    }
+
+    function toggleTentativaAnterior() {
+      document.getElementById('prev-attempt-box').classList.toggle('hidden');
+    }
+
+    function irParaProximoExercicio() {
+      const lista = obterListaExerciciosAtual();
+      const idxAtual = lista.findIndex(e => e.id === state.exercicioAtivoId);
+      const proximo = lista[idxAtual + 1] || lista.find(e => e.status !== 'concluido') || lista[0];
+      selecionarExercicio(proximo.id);
+    }
+
+    // =========================================================================
+    // 7. ECONOMIA DE MOEDAS & OFENSIVA DE 5 DIAS
+    // =========================================================================
+    function concederMoedas(qtd, mensagemToast) {
+      state.moedas += qtd;
+      renderizarCabecalhoGamificacao();
+      const btn = document.getElementById('coin-counter-btn');
+      btn.classList.remove('coin-pop');
+      void btn.offsetWidth;
+      btn.classList.add('coin-pop');
+      mostrarToast(mensagemToast);
+    }
+
+    function avancarMetaDiaria() {
+      if (state.diaHojeConcluido) return;
+      state.tentativasValidasHoje += 1;
+      if (state.tentativasValidasHoje >= state.metaTentativasHoje) {
+        state.diaHojeConcluido = true;
+        state.diasConsecutivos = 4;
+        concederMoedas(10, '+10 moedas 🪙 • 4º dia seguido concluído!');
+        renderizarCabecalhoGamificacao();
+      }
+      atualizarMetaDiaria();
+    }
+
+    // =========================================================================
+    // 8. MODAL DE EXERCÍCIO PRÓPRIO & MODAL DE PERSONALIZAÇÃO DO AVATAR
+    // =========================================================================
+    function abrirModalExercicioProprio() {
+      document.getElementById('modal-custom-ex').classList.remove('hidden');
+    }
+
+    function fecharModalExercicioProprio() {
+      document.getElementById('modal-custom-ex').classList.add('hidden');
+    }
+
+    function salvarExercicioProprio(e) {
+      e.preventDefault();
+      const titulo = document.getElementById('custom-ex-title').value.trim();
+      const enunciado = document.getElementById('custom-ex-enunciado').value.trim();
+      const resp = document.getElementById('custom-ex-resposta').value.trim();
+
+      const lista = obterListaExerciciosAtual();
+      const novoId = `custom_${Date.now()}`;
+      lista.push({
+        id: novoId,
+        numero: lista.length + 1,
+        titulo: titulo,
+        status: 'em_andamento',
+        enunciadoHTML: enunciado,
+        dicaVisual: {
+          titulo: 'Organizando os dados do seu exercício:',
+          texto: 'Separe primeiro os números principais do enunciado e descubra qual conta precisa ser feita primeiro.',
+          barraHTML: `<div class="p-2 rounded-xl bg-teal-600 text-white text-xs font-semibold text-center">Dados do problema anotados no caderno</div>`
+        },
+        perguntaInicial: 'Qual é o primeiro dado numérico que você identifica nesse problema e o que precisamos fazer com ele?',
+        primeiroMicropasso: 'Escreva apenas os números principais que aparecem no enunciado para organizarmos juntos.',
+        parciais: [],
+        finais: resp ? [resp.toLowerCase()] : ['concluido'],
+        resumoConclusao: `Você resolveu o exercício "${titulo}" que trouxe para a folha!`
+      });
+
+      fecharModalExercicioProprio();
+      selecionarExercicio(novoId);
+      mostrarToast('Exercício adicionado à sua folha!');
+    }
+
+    function abrirModalAvatar() {
+      document.getElementById('modal-avatar').classList.remove('hidden');
+      atualizarAvataresNaTela();
+      renderizarCabecalhoGamificacao();
+      renderizarAbasAvatar();
+      renderizarItensAvatar();
+    }
+
+    function fecharModalAvatar() {
+      document.getElementById('modal-avatar').classList.add('hidden');
+    }
+
+    function renderizarAbasAvatar() {
+      const container = document.getElementById('avatar-tabs');
+      container.innerHTML = Object.entries(catalogoAvatar).map(([chave, cat]) => {
+        const ativa = state.abaAvatarAtiva === chave;
+        return `
+          <button onclick="trocarAbaAvatar('${chave}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            ativa
+              ? 'bg-teal-600 text-white'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+          }">
+            ${cat.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function trocarAbaAvatar(chave) {
+      state.abaAvatarAtiva = chave;
+      renderizarAbasAvatar();
+      renderizarItensAvatar();
+    }
+
+    function renderizarItensAvatar() {
+      const grid = document.getElementById('avatar-items-grid');
+      const chave = state.abaAvatarAtiva;
+      const itens = catalogoAvatar[chave].itens;
+
+      grid.innerHTML = '';
+      itens.forEach(item => {
+        const desbloqueado = state.itensDesbloqueados.includes(item.id);
+        const equipado = state.avatar[chave] === item.val;
+
+        const btn = document.createElement('button');
+        btn.className = equipado
+          ? 'p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border-2 border-teal-600 text-left flex flex-col justify-between transition'
+          : 'p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-left flex flex-col justify-between transition';
+
+        let tag = '';
+        if (equipado) {
+          tag = `<span class="text-xs font-semibold text-teal-700 dark:text-teal-300">Em uso ✓</span>`;
+        } else if (desbloqueado) {
+          tag = `<span class="text-xs text-slate-500">Disponível</span>`;
+        } else {
+          tag = `<span class="text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-950 px-2 py-0.5 rounded-full self-start">${item.preco} moedas 🪙</span>`;
+        }
+
+        btn.innerHTML = `
+          <span class="text-sm font-semibold text-slate-900 dark:text-white mb-2">${item.nome}</span>
+          ${tag}
+        `;
+
+        btn.onclick = () => {
+          if (desbloqueado) {
+            state.avatar[chave] = item.val;
+            atualizarAvataresNaTela();
+            renderizarItensAvatar();
+          } else if (state.moedas >= item.preco) {
+            state.moedas -= item.preco;
+            state.itensDesbloqueados.push(item.id);
+            state.avatar[chave] = item.val;
+            renderizarCabecalhoGamificacao();
+            atualizarAvataresNaTela();
+            renderizarItensAvatar();
+            mostrarToast(`Item desbloqueado: ${item.nome}!`);
+          } else {
+            mostrarToast(`Faltam ${item.preco - state.moedas} moedas. Resolva mais exercícios!`);
+          }
+        };
+
+        grid.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 9. UTILITÁRIOS DE UI
+    // =========================================================================
+    function inserirSimbolo(simbolo) {
+      const input = document.getElementById('student-answer-input');
+      input.value += simbolo;
+      input.focus();
+    }
+
+    function limparCampoResposta() {
+      const input = document.getElementById('student-answer-input');
+      input.value = '';
+      input.focus();
+    }
+
+    function toggleDicaVisual() {
+      state.dicaVisualVisivel = !state.dicaVisualVisivel;
+      document.getElementById('visual-hint-box').classList.toggle('hidden', !state.dicaVisualVisivel);
+    }
+
+    function toggleEscudoPopover() {
+      document.getElementById('escudo-popover').classList.toggle('hidden');
+    }
+
+    function alternarTema() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function mostrarToast(texto) {
+      const area = document.getElementById('toast-area');
+      const div = document.createElement('div');
+      div.className = 'toast-msg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-slate-900 dark:text-white px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-lg';
+      div.textContent = texto;
+      area.appendChild(div);
+      setTimeout(() => div.remove(), 3300);
+    }
+
+    // Inicialização ao carregar
+    window.addEventListener('DOMContentLoaded', () => {
+      atualizarAvataresNaTela();
+      renderizarCabecalhoGamificacao();
+      atualizarMetaDiaria();
+      renderizarListaExercicios();
+      carregarExercicioNaFolha();
+    });
+  </script>
+</body>
+</html>
