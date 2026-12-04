@@ -3,24 +3,40 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import pymupdf
+
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Extrai texto paginado de um PDF para curadoria de FAQs.")
-    parser.add_argument("pdf", type=Path, help="Caminho do arquivo PDF de entrada.")
-    parser.add_argument("--saida", type=Path, required=True, help="Caminho do arquivo .txt de saída.")
+    parser = argparse.ArgumentParser(
+        description="Extrai texto paginado de um PDF para curadoria de conteúdo."
+    )
+    parser.add_argument("pdf", type=Path, help="Caminho do PDF de entrada.")
+    parser.add_argument("--saida", type=Path, required=True, help="Arquivo TXT de saída.")
     args = parser.parse_args()
 
-    from pypdf import PdfReader
+    if not args.pdf.exists():
+        raise FileNotFoundError(f"PDF não encontrado: {args.pdf}")
 
-    reader = PdfReader(str(args.pdf))
+    pdf = pymupdf.open(args.pdf)
     blocos: list[str] = []
-    for numero, pagina in enumerate(reader.pages, start=1):
-        texto = (pagina.extract_text() or "").strip()
-        blocos.append(f"=== PÁGINA {numero} ===\n{texto}")
+
+    for numero, pagina in enumerate(pdf, start=1):
+        texto = pagina.get_text("text").strip()
+
+        bloco = (
+            f"=== PÁGINA PDF {numero} ===\n"
+            f"{texto if texto else '[SEM TEXTO EXTRAÍVEL]'}"
+        )
+        blocos.append(bloco)
 
     args.saida.parent.mkdir(parents=True, exist_ok=True)
     args.saida.write_text("\n\n".join(blocos), encoding="utf-8")
-    print(f"Extraídas {len(reader.pages)} páginas para: {args.saida}")
+
+    print(f"PDF: {args.pdf}")
+    print(f"Páginas extraídas: {len(pdf)}")
+    print(f"Arquivo gerado: {args.saida}")
+
+    pdf.close()
 
 
 if __name__ == "__main__":
