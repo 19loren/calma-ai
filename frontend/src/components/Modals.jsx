@@ -226,10 +226,11 @@ function AvatarModal() {
         <div className="flex flex-col items-center space-y-3 md:col-span-5">
           <Avatar
             avatar={state.avatar}
+            studentId={state.studentId}
             className="h-44 w-44 overflow-hidden rounded-3xl border-2 border-teal-600/60 shadow-md"
           />
           <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-            Carlos Silva • Ofensiva de{' '}
+            {state.studentId} • Ofensiva de{' '}
             {state.todayCompleted ? state.consecutiveDays : state.consecutiveDays + 1} dias seguidos
           </p>
         </div>
@@ -291,6 +292,7 @@ function AvatarModal() {
 
 function SettingsModal() {
   const { state, actions } = useAppStore();
+  const [studentId, setStudentId] = useState(state.studentId);
   return (
     <ModalFrame
       onClose={() => actions.setModal('settings', false)}
@@ -337,6 +339,59 @@ function SettingsModal() {
           />
         </button>
       </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          actions.setStudentId(studentId);
+        }}
+        className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70"
+      >
+        <label
+          htmlFor="student-id"
+          className="block font-semibold text-slate-900 dark:text-white"
+        >
+          Identificador do estudante
+        </label>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Use um código ou apelido, não precisa informar seu nome completo.
+        </p>
+        <div className="flex gap-2">
+          <input
+            id="student-id"
+            value={studentId}
+            onChange={(event) => setStudentId(event.target.value)}
+            maxLength={64}
+            required
+            className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+          />
+          <button
+            type="submit"
+            className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+          >
+            Salvar
+          </button>
+        </div>
+      </form>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        API do tutor:{' '}
+        <span className="font-semibold">
+          {state.apiStatus === 'online'
+            ? 'conectada'
+            : state.apiStatus === 'requesting'
+              ? 'processando'
+              : state.apiStatus === 'checking'
+                ? 'verificando conexão'
+                : 'indisponível'}
+        </span>
+      </p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        Interações salvas no servidor: {state.historyCount}
+      </p>
+      {state.historyError && (
+        <p role="status" className="text-xs text-rose-700 dark:text-rose-300">
+          Histórico indisponível: {state.historyError}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => {

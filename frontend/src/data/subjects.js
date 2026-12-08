@@ -61,19 +61,12 @@ export const portugueseActivities = [
     unit: 2,
     title: 'Escrita com propósito',
     description: 'Organize suas ideias para escrever uma mensagem clara.',
+    responseType: 'written',
     passage:
       'Você vai avisar à equipe do trabalho que chegará alguns minutos atrasado por causa de um imprevisto.',
     source: 'Uma situação do dia a dia',
-    question: 'Qual mensagem explica a situação com mais clareza e respeito?',
-    choices: [
-      { value: 'depois', label: '“Depois eu chego aí.”' },
-      { value: 'claro', label: '“Bom dia! Tive um imprevisto e vou me atrasar alguns minutos. Aviso quando estiver a caminho.”' },
-      { value: 'nada', label: '“Não vou conseguir.”' },
-    ],
-    correctAnswer: 'claro',
-    success:
-      'Muito bem! Uma mensagem clara explica o imprevisto e mantém a equipe informada.',
-    hint: 'Pense em qual mensagem informa o que aconteceu e o que a pessoa fará em seguida.',
+    question:
+      'Escreva uma mensagem curta para a equipe, explicando o imprevisto e avisando que você vai se atrasar.',
   },
   {
     id: 'palavras',

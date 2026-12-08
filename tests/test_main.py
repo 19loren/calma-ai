@@ -44,6 +44,10 @@ def test_equipe_usa_groq_com_modelo_configurado(monkeypatch):
         assert agente.llm.model == "qwen/qwen3.8-27b"
         assert agente.llm.base_url == "https://api.groq.com/openai/v1"
         assert agente.llm.api_key == "test-groq-key"
+        parametros = agente.llm._prepare_completion_params(
+            [{"role": "user", "content": "Como calcular 10%?"}]
+        )
+        assert 0 < parametros["max_tokens"] < 1000
 
 
 def test_criar_llm_groq_exige_chave(monkeypatch):

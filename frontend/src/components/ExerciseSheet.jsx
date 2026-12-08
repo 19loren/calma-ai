@@ -98,6 +98,7 @@ export default function ExerciseSheet() {
           rows="3"
           value={state.answer}
           onChange={(event) => actions.setAnswer(event.target.value)}
+          disabled={state.apiStatus === 'requesting'}
           placeholder="Ex.: Primeiro calculei 10% de 28 que dá 2,80..."
           className="w-full rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 text-[17px] leading-relaxed text-slate-900 transition focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:focus:border-teal-500 dark:focus:bg-slate-900"
         />
@@ -134,9 +135,12 @@ export default function ExerciseSheet() {
           <button
             type="button"
             onClick={submitAnswer}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-6 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-teal-700 active:scale-[0.99]"
+            disabled={state.apiStatus === 'requesting'}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-6 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-teal-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
           >
-            <span>Enviar minha tentativa</span>
+            <span>
+              {state.apiStatus === 'requesting' ? 'Consultando tutor…' : 'Enviar minha tentativa'}
+            </span>
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
@@ -149,14 +153,16 @@ export default function ExerciseSheet() {
           <button
             type="button"
             onClick={actions.stuck}
-            className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50"
+            disabled={state.apiStatus === 'requesting'}
+            className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 transition hover:bg-amber-100 disabled:cursor-wait disabled:opacity-60 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50"
           >
             Estou travado / Não sei começar
           </button>
           <button
             type="button"
             onClick={actions.requestAnswer}
-            className="rounded-2xl border border-slate-300/80 bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            disabled={state.apiStatus === 'requesting'}
+            className="rounded-2xl border border-slate-300/80 bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-200 disabled:cursor-wait disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Me dá a resposta logo
           </button>

@@ -1,8 +1,13 @@
-import { createContext, useContext, useMemo, useReducer } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import { avatarCatalog } from '../data/avatar.js';
 import { exerciseBank } from '../data/exercises.js';
 import { createFallbackExercises, escapeHtml, getExerciseKey } from '../data/exerciseHelpers.js';
 import { portugueseActivities, subjectProgress } from '../data/subjects.js';
+import {
+  checkApiHealth,
+  getStudentHistory,
+  sendChatMessage,
+} from '../services/api.js';
 
 const AppStoreContext = createContext(null);
 
@@ -35,6 +40,14 @@ const initialUnlockedItems = [
 const topics = ['porcentagem', 'regra_de_tres', 'fracoes_medidas'];
 const contexts = ['mercado', 'casa', 'trabalho'];
 
+function getStudentId() {
+  try {
+    return window.localStorage.getItem('calma.studentId')?.trim() || 'aluno-demo';
+  } catch {
+    return 'aluno-demo';
+  }
+}
+
 function createInitialState() {
   const exercises = JSON.parse(JSON.stringify(exerciseBank));
   topics.forEach((topic) => {
@@ -47,6 +60,11 @@ function createInitialState() {
   });
 
   return {
+    studentId: getStudentId(),
+    apiStatus: 'checking',
+    apiError: '',
+    historyCount: 0,
+    historyError: '',
     coins: 45,
     consecutiveDays: 3,
     validAttemptsToday: 2,
@@ -61,6 +79,9 @@ function createInitialState() {
     completedPortugueseActivities: [],
     selectedPortugueseAnswer: '',
     portugueseAnswerSubmitted: false,
+    portugueseWrittenAnswer: '',
+    portugueseWritingFeedback: '',
+    portugueseWritingSubmitted: false,
     activeExerciseId: 'porc_merc_1',
     previousAttempt: '',
     showPreviousAttempt: false,
@@ -163,6 +184,84 @@ function setFeedback(state, diagnosis, rule, explanation, question, type) {
   return {
     ...state,
     feedback: { diagnosis, rule, explanation, question, type },
+  };
+}
+
+function setTutorResponse(state, response) {
+  const labels = {
+    reflexo: `Resposta reflexa${response.regra_reflexa ? ` • ${response.regra_reflexa}` : ''}`,
+    equipe: 'Orientação do tutor',
+    falha: 'Falha no atendimento',
+  };
+  const details = [
+    response.topico && `Tópico: ${response.topico}`,
+    response.proxima_acao && `Próxima ação: ${response.proxima_acao}`,
+  ].filter(Boolean);
+  return {
+    ...state,
+    apiStatus: 'online',
+    apiError: '',
+    feedback: {
+      diagnosis: labels[response.origem] ?? 'Resposta do tutor',
+      rule: details.join(' • ') || 'Resposta recebida pela API do Calma.AI',
+      explanation: response.resposta,
+      question: '',
+      type: response.alerta ? 'alerta' : 'neutro',
+    },
+  };
+}
+
+function exercisePrompt(exercise, attempt) {
+  const statement = exercise.enunciadoHTML
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 800);
+  const question = `Exercício: ${exercise.titulo}\nEnunciado: ${statement}\nTentativa: `;
+  return `${question}${attempt.slice(0, Math.max(0, 1900 - question.length))}`;
+}
+
+function topicDescription(topic) {
+  return {
+    porcentagem: 'Matemática: porcentagem',
+    regra_de_tres: 'Matemática: regra de três',
+    fracoes_medidas: 'Matemática: frações e medidas',
+  }[topic] ?? 'Matemática';
+}
+
+function contextDescription(context) {
+  return {
+    mercado: 'compras no mercado',
+    casa: 'contas de casa',
+    trabalho: 'salário e trabalho',
+  }[context] ?? 'situações do dia a dia';
+}
+
+function completePortugueseActivity(state, activity, toastId) {
+  const completed = state.completedPortugueseActivities.includes(activity.id);
+  if (completed) return state;
+
+  const completedUnits = state.subjectProgress.portugues.completedUnits + 1;
+  return {
+    ...state,
+    completedPortugueseActivities: [...state.completedPortugueseActivities, activity.id],
+    coins: state.coins + 5,
+    subjectProgress: {
+      ...state.subjectProgress,
+      portugues: {
+        ...state.subjectProgress.portugues,
+        currentUnit: Math.min(
+          state.subjectProgress.portugues.totalUnits,
+          state.subjectProgress.portugues.currentUnit + 1,
+        ),
+        completedUnits,
+        progress: Math.min(100, state.subjectProgress.portugues.progress + 20),
+        unitTitle:
+          portugueseActivities[state.completedPortugueseActivities.length + 1]?.title ??
+          'Novas leituras e escrita',
+      },
+    },
+    toasts: addToast(state, '+5 moedas pela sua dedicação! 🪙', toastId),
   };
 }
 
@@ -355,6 +454,9 @@ function reducer(state, action) {
         activeSubject: action.subject,
         selectedPortugueseAnswer: '',
         portugueseAnswerSubmitted: false,
+        portugueseWrittenAnswer: '',
+        portugueseWritingFeedback: '',
+        portugueseWritingSubmitted: false,
       };
     case 'SELECT_EXERCISE': {
       const exercise = getExercises(state).find((item) => item.id === action.id);
@@ -371,6 +473,37 @@ function reducer(state, action) {
     }
     case 'SET_ANSWER':
       return { ...state, answer: action.value };
+    case 'SET_STUDENT_ID':
+      return { ...state, studentId: action.value };
+    case 'API_STATUS':
+      return { ...state, apiStatus: action.value };
+    case 'API_HISTORY':
+      return {
+        ...state,
+        historyCount: action.count,
+        historyError: '',
+      };
+    case 'API_HISTORY_FAILURE':
+      return { ...state, historyError: action.message };
+    case 'API_REQUEST_STARTED':
+      return { ...state, apiStatus: 'requesting', apiError: '' };
+    case 'API_RESPONSE':
+      return setTutorResponse(state, action.response);
+    case 'API_FAILURE':
+      return {
+        ...setFeedback(
+          state,
+          'Não foi possível consultar o tutor',
+          'A API não processou esta tentativa',
+          `Não consegui enviar sua mensagem: ${action.message}`,
+          'Confira se a API está ativa e tente novamente.',
+          'alerta',
+        ),
+        apiStatus: 'error',
+        apiError: action.message,
+        previousAttempt: action.attempt || state.previousAttempt,
+        showPreviousAttempt: Boolean(action.attempt) || state.showPreviousAttempt,
+      };
     case 'SUBMIT':
       return handleSubmit(state, action);
     case 'STUCK':
@@ -442,6 +575,25 @@ function reducer(state, action) {
         selectedPortugueseAnswer: action.answer,
         portugueseAnswerSubmitted: false,
       };
+    case 'SET_PORTUGUESE_WRITTEN_ANSWER':
+      return {
+        ...state,
+        portugueseWrittenAnswer: action.value,
+        portugueseWritingSubmitted: false,
+      };
+    case 'SUBMIT_PORTUGUESE_WRITING':
+      return {
+        ...state,
+        portugueseWritingSubmitted: true,
+        portugueseWritingFeedback: action.response.resposta,
+      };
+    case 'COMPLETE_PORTUGUESE_WRITING': {
+      const activity = portugueseActivities[state.completedPortugueseActivities.length];
+      if (!activity || activity.id !== action.activityId || !state.portugueseWritingSubmitted) {
+        return state;
+      }
+      return completePortugueseActivity(state, activity, action.toastId);
+    }
     case 'SUBMIT_PORTUGUESE_ANSWER': {
       if (!state.selectedPortugueseAnswer) return state;
       const currentActivityIndex = state.completedPortugueseActivities.length;
@@ -449,43 +601,10 @@ function reducer(state, action) {
       if (!activity || state.selectedPortugueseAnswer !== activity.correctAnswer) {
         return { ...state, portugueseAnswerSubmitted: true };
       }
-      const completed = state.completedPortugueseActivities.includes(activity.id);
-      const completedUnits = state.subjectProgress.portugues.completedUnits + 1;
       return {
-        ...state,
+        ...completePortugueseActivity(state, activity, action.toastId),
         selectedPortugueseAnswer: '',
         portugueseAnswerSubmitted: false,
-        completedPortugueseActivities: completed
-          ? state.completedPortugueseActivities
-          : [...state.completedPortugueseActivities, activity.id],
-        coins: completed ? state.coins : state.coins + 5,
-        subjectProgress: completed
-          ? state.subjectProgress
-          : {
-              ...state.subjectProgress,
-              portugues: {
-                ...state.subjectProgress.portugues,
-                currentUnit: Math.min(
-                  state.subjectProgress.portugues.totalUnits,
-                  state.subjectProgress.portugues.currentUnit + 1,
-                ),
-                completedUnits,
-                progress: Math.min(
-                  100,
-                  state.subjectProgress.portugues.progress + 20,
-                ),
-                unitTitle:
-                  portugueseActivities[currentActivityIndex + 1]?.title ??
-                  'Novas leituras e escrita',
-              },
-            },
-        toasts: completed
-          ? state.toasts
-          : addToast(
-              state,
-              '+5 moedas pela sua dedicação! 🪙',
-              action.toastId,
-            ),
       };
     }
     case 'SET_AVATAR_TAB':
@@ -535,6 +654,89 @@ function reducer(state, action) {
 
 export function AppStoreProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
+  const requestInFlight = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    checkApiHealth()
+      .then(() => {
+        if (active) dispatch({ type: 'API_STATUS', value: 'online' });
+      })
+      .catch(() => {
+        if (active) dispatch({ type: 'API_STATUS', value: 'offline' });
+      });
+    getStudentHistory(state.studentId)
+      .then((profile) => {
+        if (active) {
+          dispatch({
+            type: 'API_HISTORY',
+            count: Array.isArray(profile.historico) ? profile.historico.length : 0,
+          });
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          dispatch({
+            type: 'API_HISTORY_FAILURE',
+            message: error instanceof Error ? error.message : 'Não foi possível carregar o histórico.',
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [state.studentId]);
+
+  async function sendTutorMessage(
+    message,
+    localAction,
+    attempt = '',
+    contextOverrides = {},
+  ) {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
+    dispatch({ type: 'API_REQUEST_STARTED' });
+    try {
+      const response = await sendChatMessage({
+        studentId: state.studentId,
+        message,
+        subject: contextOverrides.subject ?? topicDescription(state.topic),
+        everydayContext:
+          contextOverrides.everydayContext ?? contextDescription(state.context),
+      });
+      if (response.origem === 'falha') {
+        dispatch({
+          type: 'API_FAILURE',
+          message: response.resposta,
+          attempt,
+        });
+        return;
+      }
+      dispatch({ ...localAction, response });
+      dispatch({ type: 'API_RESPONSE', response });
+      try {
+        const profile = await getStudentHistory(state.studentId);
+        dispatch({
+          type: 'API_HISTORY',
+          count: Array.isArray(profile.historico) ? profile.historico.length : 0,
+        });
+      } catch (error) {
+        dispatch({
+          type: 'API_HISTORY_FAILURE',
+          message: error instanceof Error ? error.message : 'Não foi possível atualizar o histórico.',
+        });
+      }
+    } catch (error) {
+      dispatch({
+        type: 'API_FAILURE',
+        message: error instanceof Error ? error.message : 'Erro inesperado ao consultar a API.',
+        attempt,
+      });
+    } finally {
+      requestInFlight.current = false;
+    }
+  }
+
   const actions = useMemo(
     () => ({
       changeContext: (topic, context) =>
@@ -543,14 +745,54 @@ export function AppStoreProvider({ children }) {
       openSubject: (subject) => dispatch({ type: 'OPEN_SUBJECT', subject }),
       selectExercise: (id) => dispatch({ type: 'SELECT_EXERCISE', id }),
       setAnswer: (value) => dispatch({ type: 'SET_ANSWER', value }),
-      submit: (text) =>
-        dispatch({
-          type: 'SUBMIT',
+      submit: (text) => {
+        if (!text.trim()) {
+          dispatch({
+            type: 'SUBMIT',
+            text,
+            toastId: `attempt-${Date.now()}-${Math.random()}`,
+          });
+          return;
+        }
+        const exercise = getActiveExercise(state);
+        void sendTutorMessage(
+          exercisePrompt(exercise, text.trim()),
+          {
+            type: 'SUBMIT',
+            text,
+            toastId: `attempt-${Date.now()}-${Math.random()}`,
+          },
           text,
-          toastId: `attempt-${Date.now()}-${Math.random()}`,
-        }),
-      stuck: () => dispatch({ type: 'STUCK' }),
-      requestAnswer: () => dispatch({ type: 'REQUEST_ANSWER' }),
+        );
+      },
+      stuck: () => {
+        const exercise = getActiveExercise(state);
+        void sendTutorMessage(
+          exercisePrompt(exercise, `Estou travado. ${exercise.primeiroMicropasso}`),
+          { type: 'STUCK' },
+        );
+      },
+      requestAnswer: () => {
+        const exercise = getActiveExercise(state);
+        void sendTutorMessage(
+          exercisePrompt(exercise, 'Pode me dar a resposta pronta?'),
+          { type: 'REQUEST_ANSWER' },
+        );
+      },
+      setStudentId: (value) => {
+        const studentId = value.trim().slice(0, 64);
+        if (!studentId) return;
+        try {
+          window.localStorage.setItem('calma.studentId', studentId);
+        } catch {
+          dispatch({
+            type: 'API_FAILURE',
+            message: 'Não foi possível salvar o identificador neste navegador.',
+          });
+          return;
+        }
+        dispatch({ type: 'SET_STUDENT_ID', value: studentId });
+      },
       setModal: (name, open) => dispatch({ type: 'SET_MODAL', name, open }),
       addCustomExercise: (exercise) =>
         dispatch({
@@ -565,6 +807,33 @@ export function AppStoreProvider({ children }) {
       setDarkMode: (value) => dispatch({ type: 'SET_DARK_MODE', value }),
       setPortugueseAnswer: (answer) =>
         dispatch({ type: 'SET_PORTUGUESE_ANSWER', answer }),
+      setPortugueseWrittenAnswer: (value) =>
+        dispatch({ type: 'SET_PORTUGUESE_WRITTEN_ANSWER', value }),
+      submitPortugueseWriting: (text, activity) => {
+        const answer = text.trim();
+        if (!answer) return;
+        const prompt = [
+          `Atividade de Português: ${activity.title}`,
+          `Situação: ${activity.passage.slice(0, 500)}`,
+          `Proposta: ${activity.question}`,
+          'Texto escrito pelo estudante: ',
+        ].join('\n');
+        void sendTutorMessage(
+          `${prompt}${answer.slice(0, Math.max(0, 1900 - prompt.length))}`,
+          { type: 'SUBMIT_PORTUGUESE_WRITING' },
+          answer,
+          {
+            subject: `Português: ${activity.title}`,
+            everydayContext: 'comunicação do dia a dia',
+          },
+        );
+      },
+      completePortugueseWriting: (activityId) =>
+        dispatch({
+          type: 'COMPLETE_PORTUGUESE_WRITING',
+          activityId,
+          toastId: `portuguese-writing-${Date.now()}`,
+        }),
       submitPortugueseAnswer: () =>
         dispatch({
           type: 'SUBMIT_PORTUGUESE_ANSWER',
@@ -581,7 +850,7 @@ export function AppStoreProvider({ children }) {
       nextExercise: () => dispatch({ type: 'NEXT_EXERCISE' }),
       removeToast: (id) => dispatch({ type: 'REMOVE_TOAST', id }),
     }),
-    [],
+    [state],
   );
 
   const value = useMemo(() => ({ state, actions }), [state, actions]);
