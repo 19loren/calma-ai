@@ -23,6 +23,7 @@ from calma_ai.tools.localizacao_tool import BuscarRecursosEducacionaisTool
 ROOT_DIR = Path(__file__).resolve().parents[2]
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
+MAX_TOKENS_RESPOSTA = 900
 LIMITE_CARACTERES = 1000
 PADRAO_CONTA_RESOLVIDA = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*[x×*/÷+]\s*\d+(?:[.,]\d+)?"
@@ -59,6 +60,7 @@ def criar_llm_groq() -> LLM:
         base_url=GROQ_BASE_URL,
         api_key=api_key,
         temperature=0.2,
+        max_tokens=MAX_TOKENS_RESPOSTA,
     )
 
 
