@@ -18,6 +18,7 @@ from calma_ai.tools import (
     DetectEmocaoTool,
     PerfilEstudanteTool,
 )
+from calma_ai.tools.localizacao_tool import BuscarRecursosEducacionaisTool
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
@@ -183,6 +184,7 @@ class CalmaAI:
         return Agent(
             config=self.agents_config["revisor"],  # type: ignore[index]
             llm=criar_llm_groq(),
+            tools=[BuscarRecursosEducacionaisTool()]
         )
 
     @task
