@@ -8,3 +8,4 @@ pytest
 pysentimiento
 transformers
 torch
+pymupdf
