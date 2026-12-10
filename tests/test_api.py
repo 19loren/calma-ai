@@ -11,7 +11,7 @@ import calma_ai.orquestrador as orquestrador
 from calma_ai.api import app
 from calma_ai.models import Diagnostico, ProximaAcao, RespostaRevisada
 
-ROOT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 
 def _resultado_equipe(mensagem, resposta_esperada="85"):

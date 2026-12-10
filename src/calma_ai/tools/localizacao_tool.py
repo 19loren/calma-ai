@@ -22,8 +22,6 @@ from typing import Type
 from crewai.tools import BaseTool
 from pydantic import BaseModel, Field
 
-from .locais import BuscarLocaisEducacaoTool
-
 CATEGORIAS_VALIDAS = {
     "todos",
     "biblioteca",
@@ -115,6 +113,9 @@ def buscar_locais_no_adaptador(
     limite: int,
 ) -> list[dict]:
     """Conecta com o adaptador real de localização do Calma.AI."""
+    # Importado aqui para a API ligar mesmo se locais.py não estiver disponível.
+    from .locais import BuscarLocaisEducacaoTool
+
     ferramenta_real = BuscarLocaisEducacaoTool()
 
     # Mapeamento para as categorias compatíveis do adaptador real
