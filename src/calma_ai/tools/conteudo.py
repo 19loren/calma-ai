@@ -6,23 +6,30 @@ from pydantic import BaseModel, Field
 
 from calma_ai.knowledge.conteudos import buscar_topico, carregar_conteudos
 from calma_ai.knowledge.faqs import FAQSearch, search_faqs
+from calma_ai.knowledge.apostilas import buscar_fragmentos_apostilas
 
 LOGGER = logging.getLogger(__name__)
 
 
 class ConsultarConteudoInput(BaseModel):
     consulta: str = Field(
-        description="Nome do tópico (ex.: 'porcentagem', 'juros_simples') ou a própria dúvida do estudante."
+        description="Nome do tópico ou dúvida do estudante."
+    )
+    etapa_eja: str = Field(
+        description="Etapa informada pelo estudante. Use exatamente EF ou EM."
+    )
+    materia: str = Field(
+        description="Matéria informada pelo estudante. Use exatamente matematica ou portugues."
     )
 
 
 class ConsultarConteudoTool(BaseTool):
     name: str = "consultar_conteudo_eja"
     description: str = (
-        "Consulta a base pedagógica da EJA. Retorna conceitos-chave, erros comuns, "
-        "perguntas orientadoras, exercícios e FAQs recuperadas com tema e fontes. "
-        "Use para diagnosticar dificuldades e identificar materiais. Se a busca FAQ "
-        "for ambígua ou sem correspondência, não deduza o material."
+        "Consulta três fontes pedagógicas separadas: conteúdos locais, FAQs e "
+        "fragmentos das apostilas reais da EJA. Sempre informe a etapa e a matéria "
+        "recebidas no contexto, sem tentar deduzi-las. Use as referências das "
+        "apostilas para sustentar informações didáticas e preserve suas páginas."
     )
     args_schema: type[BaseModel] = ConsultarConteudoInput
 
@@ -47,44 +54,59 @@ class ConsultarConteudoTool(BaseTool):
             ],
         }
 
-    def _run(self, consulta: str) -> str:
+    def _run(
+        self,
+        consulta: str,
+        etapa_eja: str,
+        materia: str,
+    ) -> str:
         encontrado = buscar_topico(consulta)
+
         try:
             faqs = search_faqs(consulta)
         except FileNotFoundError as erro:
             LOGGER.warning("Base FAQ indisponível: %s", erro)
             faqs = None
 
+        try:
+            fragmentos = buscar_fragmentos_apostilas(
+                consulta,
+                etapa_eja=etapa_eja,
+                materia=materia,
+            )
+            status_apostilas = (
+                "correspondencia" if fragmentos else "sem_correspondencia"
+            )
+        except Exception:
+            LOGGER.exception("Falha ao consultar as apostilas da EJA.")
+            fragmentos = []
+            status_apostilas = "erro"
+
         if encontrado is None:
-            if faqs and faqs.matches:
-                resultado: dict[str, object] = {"topico": "outro"}
-                resultado.update(self._faq_payload(faqs))
-            else:
-                disponiveis = ", ".join(carregar_conteudos())
-                aviso = (
-                    "Nenhum tópico encontrado. Use 'outro' se nenhum servir. "
-                    f"Tópicos disponíveis: {disponiveis}."
-                )
-                if faqs is None:
-                    aviso += (
-                        " status_faq=indisponivel. Não infira matéria a partir da base FAQ."
-                    )
-                elif not faqs.matches:
-                    aviso += (
-                        " status_faq=sem_correspondencia. "
-                        "A FAQ não contém uma correspondência para esta consulta."
-                    )
-                return aviso
+            resultado: dict[str, object] = {"topico": "outro"}
         else:
             chave, dados = encontrado
             dados_sem_chaves = {
-                key: value for key, value in dados.items() if key != "palavras_chave"
+                key: value
+                for key, value in dados.items()
+                if key != "palavras_chave"
             }
             resultado = {"topico": chave, **dados_sem_chaves}
-            if faqs and faqs.matches:
-                resultado.update(self._faq_payload(faqs))
-            elif faqs is None:
-                resultado["status_faq"] = "indisponivel"
-            else:
-                resultado["status_faq"] = "sem_correspondencia"
+
+        if faqs is None:
+            resultado["status_faq"] = "indisponivel"
+        elif faqs.matches:
+            resultado.update(self._faq_payload(faqs))
+        else:
+            resultado["status_faq"] = "sem_correspondencia"
+
+        resultado["status_apostilas"] = status_apostilas
+        resultado["referencias_apostilas"] = fragmentos
+
+        resultado["etapa_eja_consultada"] = etapa_eja
+        resultado["materia_consultada"] = materia
+
+        if encontrado is None:
+            resultado["topicos_disponiveis"] = carregar_conteudos()
+
         return json.dumps(resultado, ensure_ascii=False, indent=2)
