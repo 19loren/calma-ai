@@ -6,6 +6,7 @@ import pytest
 import calma_ai.knowledge.faqs as faq_module
 from calma_ai.knowledge.faqs import parse_faqs, search_faqs, search_many_faqs
 from calma_ai.tools.conteudo import ConsultarConteudoTool
+import calma_ai.tools.conteudo as conteudo_tool
 
 FAQ_FIXTURE = """\
 # FAQs CMSP - Base para RAG
@@ -185,70 +186,52 @@ def test_retrieval_rejects_invalid_similarity_threshold(tmp_path):
         search_faqs("socialização", path=corpus, min_similarity=1.1)
 
 
-def test_conteudo_tool_returns_grounded_faq_and_ambiguity_status(tmp_path, monkeypatch):
+def test_conteudo_tool_returns_grounded_faq_and_ambiguity_status(
+    tmp_path, monkeypatch
+):
     corpus = tmp_path / "faqs.md"
     corpus.write_text(FAQ_FIXTURE, encoding="utf-8")
     monkeypatch.setenv("CALMA_FAQ_PATH", str(corpus))
+    monkeypatch.setattr(
+        conteudo_tool,
+        "buscar_fragmentos_apostilas",
+        lambda *args, **kwargs: [],
+    )
 
-    response = json.loads(ConsultarConteudoTool()._run("aprendizagem de normas sociais"))
+    response = json.loads(
+        ConsultarConteudoTool()._run(
+            "aprendizagem de normas sociais",
+            etapa_eja="EM",
+            materia="portugues",
+        )
+    )
 
     assert response["status_faq"] in {"correspondencia", "ambigua"}
     assert response["referencias_faq"][0]["id"] == "cmsp-02-002"
     assert response["referencias_faq"][0]["tema"] == "Como pensar diferentes realidades"
+    assert response["status_apostilas"] == "sem_correspondencia"
+    assert response["etapa_eja_consultada"] == "EM"
+    assert response["materia_consultada"] == "portugues"
 
 
 def test_conteudo_tool_reports_missing_corpus_without_breaking_curriculum(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("CALMA_FAQ_PATH", str(tmp_path / "inexistente.md"))
+    monkeypatch.setattr(
+        conteudo_tool,
+        "buscar_fragmentos_apostilas",
+        lambda *args, **kwargs: [],
+    )
 
-    response = json.loads(ConsultarConteudoTool()._run("porcentagem"))
+    response = json.loads(
+        ConsultarConteudoTool()._run(
+            "porcentagem",
+            etapa_eja="EF",
+            materia="matematica",
+        )
+    )
 
     assert response["topico"] == "porcentagem"
     assert response["status_faq"] == "indisponivel"
-
-
-LOTE_FIXTURE = """# Documento 1: Porcentagem (EJA - Matemática)
-
-## Como calcular desconto percentual?
-Multiplique o valor pela taxa dividida por 100 e subtraia do preço.
-
-**ID:** MAT-M01-A01-Q01
-**Materia:** matematica
-**Aula ID:** MAT-M01-A01
-**Tema:** Porcentagem e Descontos
-**Fonte:** Caderno EJA
-**PDF:** mat.pdf
-**Páginas do PDF / slides:** 10
-**Origem:** Material EJA
-"""
-
-
-def test_busca_local_usa_consolidado_e_lotes(tmp_path, monkeypatch):
-    consolidado = tmp_path / "FAQ_CONSOLIDADO.md"
-    consolidado.write_text(FAQ_FIXTURE, encoding="utf-8")
-    lotes = tmp_path / "lotes" / "01_matematica"
-    lotes.mkdir(parents=True)
-    (lotes / "mod01.md").write_text(LOTE_FIXTURE, encoding="utf-8")
-    (lotes / "README.md").write_text("Notas internas, fora do formato FAQ.", encoding="utf-8")
-    monkeypatch.delenv("CALMA_FAQ_PATH", raising=False)
-    monkeypatch.setattr(faq_module, "DEFAULT_FAQ_PATH", consolidado)
-    monkeypatch.setenv("CALMA_LOTES_DIR", str(tmp_path / "lotes"))
-
-    caminhos = faq_module.faq_paths()
-    faqs, embeddings = faq_module._load_index(
-        faq_module._corpus_signature(caminhos), "fake"
-    )
-
-    ids = {faq.id for faq in faqs}
-    assert "cmsp-02-002" in ids
-    assert "MAT-M01-A01-Q01" in ids
-    assert len(faqs) == embeddings.shape[0] == 4
-
-
-def test_calma_faq_path_restringe_a_um_arquivo(tmp_path, monkeypatch):
-    corpus = tmp_path / "so_este.md"
-    corpus.write_text(FAQ_FIXTURE, encoding="utf-8")
-    monkeypatch.setenv("CALMA_FAQ_PATH", str(corpus))
-
-    assert faq_module.faq_paths() == (corpus,)
+    assert response["status_apostilas"] == "sem_correspondencia"

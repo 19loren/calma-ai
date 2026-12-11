@@ -12,10 +12,10 @@ import calma_ai.tools.progresso as progresso
 
 @pytest.fixture
 def mongo_teste(monkeypatch):
-    uri = os.getenv("MONGODB_URI", "").strip()
+    uri = os.getenv("MONGODB_TEST_URI", "").strip()
 
     if not uri:
-        pytest.skip("MONGODB_URI não configurada.")
+        pytest.skip("MONGODB_TEST_URI não configurada.")
 
     cliente = MongoClient(uri, serverSelectionTimeoutMS=10000)
     cliente.admin.command("ping")

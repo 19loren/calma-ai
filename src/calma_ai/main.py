@@ -23,6 +23,7 @@ RESPOSTA_SEGURA_FALHA = (
 PADROES = {
     "student_id": "estudante",
     "subject": "conteúdo curricular",
+    "etapa_eja": "EF",
     "everyday_context": "contas domésticas, salário, horas extras ou rotina de trabalho",
 }
 
@@ -43,10 +44,48 @@ def _perguntar(rotulo: str, padrao: str | None = None) -> str:
 
 
 def coletar_inputs() -> dict[str, str]:
+    while True:
+        etapa = _perguntar(
+            "Etapa da EJA (EF para Ensino Fundamental ou EM para Ensino Médio)"
+        ).upper()
+
+        if etapa in {"EF", "EM"}:
+            break
+
+        print("Digite EF ou EM.")
+
+    student_id = _perguntar(
+        "Nome ou identificador do estudante", PADROES["student_id"]
+    )
+
+    while True:
+        materia_informada = _perguntar(
+            "Matéria (Matemática ou Português)"
+        ).strip().lower()
+
+        materias = {
+            "matematica": "matematica",
+            "matemática": "matematica",
+            "portugues": "portugues",
+            "português": "portugues",
+        }
+
+        if materia_informada in materias:
+            materia = materias[materia_informada]
+            break
+
+        print("Digite Matemática ou Português.")
+
     return {
-        "student_id": _perguntar("Nome ou identificador do estudante", PADROES["student_id"]),
-        "subject": _perguntar("Conteúdo curricular", PADROES["subject"]),
-        "everyday_context": _perguntar("Contexto do dia a dia", PADROES["everyday_context"]),
+        "student_id": student_id,
+        "etapa_eja": etapa,
+        "materia": materia,
+        "subject": _perguntar(
+            "Conteúdo curricular", PADROES["subject"]
+        ),
+        "everyday_context": _perguntar(
+            "Contexto do dia a dia", PADROES["everyday_context"]
+        ),
     }
 
 
