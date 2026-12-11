@@ -28,3 +28,5 @@ notebooks/eja_diagnosticador_dataset/data/interim/*_versao_anterior_*.jsonl
 
 # Métricas locais de uso/latência/custo
 data/metricas/
+/frontend/test-results/
+/frontend/playwright-report/

@@ -118,7 +118,8 @@ async def medir_latencia(request: Request, call_next):
         return resposta
     finally:
         rota = request.scope.get("route")
-        if isinstance(rota, APIRoute):
+        # Arquivos do frontend (rota do SPA) não entram nas métricas da API.
+        if isinstance(rota, APIRoute) and rota.name != "spa":
             duracao_ms = (time.perf_counter() - inicio) * 1000
             obter_registro().registrar_requisicao(request.method, rota.path, status, duracao_ms)
 
