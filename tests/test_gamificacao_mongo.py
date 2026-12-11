@@ -15,6 +15,10 @@ def mongo_teste(monkeypatch):
     uri = os.getenv("MONGODB_TEST_URI", "").strip()
 
     if not uri:
+        # No CI os testes de Mongo são obrigatórios: pular em silêncio
+        # esconderia uma regressão na gamificação.
+        if os.getenv("CALMA_EXIGIR_MONGO") == "1":
+            pytest.fail("MONGODB_TEST_URI é obrigatória quando CALMA_EXIGIR_MONGO=1.")
         pytest.skip("MONGODB_TEST_URI não configurada.")
 
     cliente = MongoClient(uri, serverSelectionTimeoutMS=10000)
