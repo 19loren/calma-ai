@@ -235,3 +235,87 @@ def test_conteudo_tool_reports_missing_corpus_without_breaking_curriculum(
     assert response["topico"] == "porcentagem"
     assert response["status_faq"] == "indisponivel"
     assert response["status_apostilas"] == "sem_correspondencia"
+
+
+LOTE_FIXTURE = """# Documento 1: Porcentagem (EJA - Matemática)
+
+## Como calcular desconto percentual?
+Multiplique o valor pela taxa dividida por 100 e subtraia do preço.
+
+**ID:** MAT-M01-A01-Q01
+**Materia:** matematica
+**Aula ID:** MAT-M01-A01
+**Tema:** Porcentagem e Descontos
+**Fonte:** Caderno EJA
+**PDF:** mat.pdf
+**Páginas do PDF / slides:** 10
+**Origem:** Material EJA
+"""
+
+
+def test_busca_local_usa_consolidado_e_lotes(tmp_path, monkeypatch):
+    consolidado = tmp_path / "FAQ_CONSOLIDADO.md"
+    consolidado.write_text(FAQ_FIXTURE, encoding="utf-8")
+    lotes = tmp_path / "lotes" / "01_matematica"
+    lotes.mkdir(parents=True)
+    (lotes / "mod01.md").write_text(LOTE_FIXTURE, encoding="utf-8")
+    (lotes / "README.md").write_text("Notas internas, fora do formato FAQ.", encoding="utf-8")
+    monkeypatch.delenv("CALMA_FAQ_PATH", raising=False)
+    monkeypatch.setattr(faq_module, "DEFAULT_FAQ_PATH", consolidado)
+    monkeypatch.setenv("CALMA_LOTES_DIR", str(tmp_path / "lotes"))
+
+    caminhos = faq_module.faq_paths()
+    faqs, embeddings = faq_module._load_index(
+        faq_module._corpus_signature(caminhos), "fake"
+    )
+
+    ids = {faq.id for faq in faqs}
+    assert "cmsp-02-002" in ids
+    assert "MAT-M01-A01-Q01" in ids
+    assert len(faqs) == embeddings.shape[0] == 4
+
+
+def test_calma_faq_path_restringe_a_um_arquivo(tmp_path, monkeypatch):
+    corpus = tmp_path / "so_este.md"
+    corpus.write_text(FAQ_FIXTURE, encoding="utf-8")
+    monkeypatch.setenv("CALMA_FAQ_PATH", str(corpus))
+
+    assert faq_module.faq_paths() == (corpus,)
+
+def test_conteudo_tool_preserves_apostila_references(monkeypatch):
+    fragmento = {
+        "id_fragmento": "EF_MAT_V01_U01_T01_P017_C001",
+        "etapa_eja": "EF",
+        "materia": "matematica",
+        "volume": 1,
+        "unidade": "Os números ao nosso redor",
+        "tema": "Utilização dos números",
+        "pagina_inicio": 17,
+        "pagina_fim": 17,
+        "texto": "Texto real da apostila.",
+        "similaridade": 0.87,
+    }
+
+    def buscar_simulada(consulta, *, etapa_eja, materia):
+        assert etapa_eja == "EF"
+        assert materia == "matematica"
+        return [fragmento]
+
+    monkeypatch.setattr(
+        conteudo_tool,
+        "buscar_fragmentos_apostilas",
+        buscar_simulada,
+    )
+
+    resultado = json.loads(
+        ConsultarConteudoTool()._run(
+            "porcentagem",
+            etapa_eja="EF",
+            materia="matematica",
+        )
+    )
+
+    assert resultado["status_apostilas"] == "correspondencia"
+    assert resultado["referencias_apostilas"][0]["texto"] == "Texto real da apostila."
+    assert resultado["referencias_apostilas"][0]["pagina_inicio"] == 17
+    assert resultado["referencias_apostilas"][0]["volume"] == 1
