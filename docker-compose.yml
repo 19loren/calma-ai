@@ -1,0 +1,53 @@
+# Sobe o Calma.AI completo em qualquer servidor com Docker:
+#   cp .env.example .env   # preencha GROQ_API_KEY e os preços
+#   docker compose up -d --build
+# Interface e API em http://SEU_SERVIDOR:8000 (métricas no botão 📊).
+name: calma-ai
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        VERSAO: ${CALMA_VERSAO:-local}
+    image: ${CALMA_IMAGEM:-calma-ai:local}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CALMA_HOST: 0.0.0.0
+      PORT: 8000
+      # Progresso e gamificação no Mongo abaixo (transações exigem replica set).
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME:-calma_ai_db}
+    ports:
+      - "${CALMA_PORTA_PUBLICA:-8000}:8000"
+    volumes:
+      - calma-dados:/app/data
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-dados:/data/db
+    # Inicia o replica set na primeira subida e só fica saudável quando é primário.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  calma-dados:
+  mongo-dados:

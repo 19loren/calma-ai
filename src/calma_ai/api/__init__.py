@@ -195,6 +195,7 @@ async def health(request: Request, verificar_agentes: bool = Query(default=False
     modo_http = _usar_agentes_http()
     resposta: dict[str, Any] = {
         "status": "ok",
+        "versao": os.getenv("CALMA_VERSAO", "dev"),
         "groq_configurado": llm_configurado(),
         "modo_tutor": "completo" if (modo_http or llm_configurado()) else "basico",
         "modo_agentes": "http" if modo_http else "local",
