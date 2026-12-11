@@ -4,6 +4,10 @@ Guia de integração para o **frontend** consumir a API REST do Calma.AI.
 
 - **Base URL (desenvolvimento local):** `http://127.0.0.1:8000` (ou `http://localhost:8000`)
 - **Documentação interativa (Swagger / OpenAPI):** `http://127.0.0.1:8000/docs`
+- **Prefixo `/api`:** todas as rotas abaixo também respondem sob `/api` (ex.: `/api/chat`).
+  É o prefixo usado pelo frontend, tanto no Vite (proxy) quanto em produção, onde a
+  mesma porta serve a interface em `/` e a API em `/api`. As métricas agregam
+  `/chat` e `/api/chat` como o mesmo endpoint.
 - **CORS configurado:** `http://localhost:5173` e `http://127.0.0.1:5173` (Vite), liberando todos os métodos e headers.
 
 ---
@@ -45,10 +49,15 @@ Verifica se a API está no ar e qual modo de agentes está ativo.
   ```json
   {
     "status": "ok",
+    "versao": "3f2c1a…",
     "groq_configurado": true,
+    "modo_tutor": "completo",
     "modo_agentes": "local"
   }
   ```
+  `versao` é o commit da imagem implantada (`CALMA_VERSAO`; `dev` fora do Docker).
+  `modo_tutor` é `"basico"` quando o servidor não tem `GROQ_API_KEY`: o tutor então
+  responde com o agente reflexivo e perguntas-guia, sem IA generativa (origem `basico`).
   Quando `modo_agentes` é `"http"` (ou `verificar_agentes=true`), também retorna:
   ```json
   "agentes": {
@@ -212,6 +221,38 @@ Corrige as respostas objetivas da aula, registra a nota e libera a próxima aula
   - `403 Forbidden`: aula ainda está `"bloqueada"` para o estudante.
   - `404 Not Found`: `aula_id` não encontrado.
   - `422 Unprocessable Entity`: `student_id` inválido, quantidade de respostas diferente da quantidade de exercícios, ou índice negativo.
+
+---
+
+### 7. `GET /metricas`
+Uso, latência, tokens e custo estimado. Não contém texto das mensagens nem
+identificadores reais (o estudante é um hash com sal). Se `CALMA_METRICAS_TOKEN`
+estiver definido, envie o header `X-Metricas-Token` (ou `?token=`); sem ele → `401`.
+
+- **Resposta `200 OK` (resumida):**
+  ```json
+  {
+    "uso": {"turnos": 42, "estudantes_unicos": 9, "taxa_falha": 0.02,
+            "por_origem": {"equipe": 30, "reflexo": 11, "falha": 1},
+            "por_materia": {"matematica": 40, "portugues": 2},
+            "por_dia": [{"dia": "2026-12-11", "turnos": 42}]},
+    "latencia": {"turno": {"media_ms": 5120.4, "p50_ms": 4800.0, "p95_ms": 9100.0, "p99_ms": 11000.0, "max_ms": 12000.0},
+                 "llm":   {"media_ms": 5050.2, "p50_ms": 4700.0, "p95_ms": 9000.0, "p99_ms": 10900.0, "max_ms": 11900.0}},
+    "tokens": {"turnos_com_llm": 31, "prompt": 61000, "completion": 9300, "cached_prompt": 0,
+               "total": 70300, "requisicoes_llm": 93, "media_por_turno_llm": 2267.7},
+    "custo": {"moeda": "USD", "precos_configurados": true, "total": 0.0123, "medio_por_turno_llm": 0.000397},
+    "http": {"requisicoes": 310, "rotas": [{"metodo": "POST", "rota": "/chat", "requisicoes": 42,
+              "erros_5xx": 0, "p50_ms": 4810.0, "p95_ms": 9120.0}]}
+  }
+  ```
+  Turnos ficam em `data/metricas/turnos.jsonl` e sobrevivem a reinícios; as
+  métricas HTTP contam desde o início do processo. Detalhes em
+  [`docs/metricas.md`](metricas.md).
+
+### 8. `GET /metricas/prometheus`
+As mesmas métricas no formato de texto do Prometheus (`calma_turnos_total`,
+`calma_tokens_total`, `calma_custo_usd_total`, `calma_latencia_turno_ms`,
+`calma_http_requisicoes_total`, `calma_http_latencia_p95_ms`). Mesmo token do item 7.
 
 ---
 
