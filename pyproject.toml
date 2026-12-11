@@ -13,6 +13,10 @@ dependencies = [
     "fastapi>=0.115",
     "httpx>=0.27",
     "uvicorn[standard]>=0.30",
+    # Declarado diretamente para que [tool.uv.sources] valha: o uv só aplica
+    # sources a dependências diretas. Assim o torch vem do índice CPU (sem os
+    # ~4 GB de CUDA/triton), adequado a servidores sem GPU.
+    "torch>=2.4",
 ]
 
 [project.scripts]
@@ -54,8 +58,18 @@ curadoria = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+[tool.uv]
+# Plataformas em que o projeto roda (servidores Linux, máquinas da equipe).
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "sys_platform == 'darwin'",
+    "sys_platform == 'win32'",
+]
+
 [tool.uv.sources]
-torch = [{ index = "pytorch-cpu" }]
+# Linux e Windows: wheels CPU do PyTorch. macOS: PyPI (já é CPU/MPS).
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

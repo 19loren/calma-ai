@@ -30,3 +30,7 @@ notebooks/eja_diagnosticador_dataset/data/interim/*_versao_anterior_*.jsonl
 data/metricas/
 /frontend/test-results/
 /frontend/playwright-report/
+
+# Saídas de testes e cobertura
+.coverage
+reports/
