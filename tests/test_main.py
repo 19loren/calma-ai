@@ -142,7 +142,7 @@ def test_processar_turno_incorpora_resposta_reflexa_sem_exibir_frase_pronta(
     assert "[agente]" not in texto
     assert "Eu não vou te entregar o resultado pronto" not in texto
     assert "Vamos olhar só para o primeiro passo." in texto
-    assert inputs["reflex_response"].startswith("Eu não vou te entregar")
+    assert executar_equipe.call_args.args[0]["reflex_response"].startswith("Eu não vou te entregar")
     assert "reflex_response" in executar_equipe.call_args.args[0]
 
 
