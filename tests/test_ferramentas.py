@@ -10,6 +10,7 @@ from calma_ai.tools import CalculadoraTool, ConsultarConteudoTool, PerfilEstudan
 from calma_ai.tools.calculadora import calcular
 import calma_ai.tools.progresso as progresso
 from calma_ai.tools.progresso import registrar_interacao
+import calma_ai.tools.conteudo as conteudo_tool
 
 
 @pytest.mark.parametrize(
@@ -27,14 +28,42 @@ def test_calculadora_rejeita_expressoes_inseguras(expressao):
 
 def test_consulta_conteudo_encontra_topico_pela_duvida(tmp_path, monkeypatch):
     monkeypatch.setenv("CALMA_FAQ_PATH", str(tmp_path / "faq_indisponivel.md"))
-    resultado = ConsultarConteudoTool()._run("A conta de luz aumentou 10%, como calculo?")
-    assert json.loads(resultado)["topico"] == "porcentagem"
+    monkeypatch.setattr(
+        conteudo_tool,
+        "buscar_fragmentos_apostilas",
+        lambda *args, **kwargs: [],
+    )
+
+    resultado = ConsultarConteudoTool()._run(
+        "A conta de luz aumentou 10%, como calculo?",
+        etapa_eja="EF",
+        materia="matematica",
+    )
+
+    resposta = json.loads(resultado)
+    assert resposta["topico"] == "porcentagem"
+    assert resposta["status_apostilas"] == "sem_correspondencia"
+    assert resposta["etapa_eja_consultada"] == "EF"
+    assert resposta["materia_consultada"] == "matematica"
 
 
 def test_consulta_conteudo_sem_topico_lista_disponiveis(tmp_path, monkeypatch):
     monkeypatch.setenv("CALMA_FAQ_PATH", str(tmp_path / "faq_indisponivel.md"))
-    assert "Tópicos disponíveis" in ConsultarConteudoTool()._run("verbos no passado")
+    monkeypatch.setattr(
+        conteudo_tool,
+        "buscar_fragmentos_apostilas",
+        lambda *args, **kwargs: [],
+    )
 
+    resultado = ConsultarConteudoTool()._run(
+        "verbos no passado",
+        etapa_eja="EF",
+        materia="portugues",
+    )
+
+    resposta = json.loads(resultado)
+    assert resposta["topico"] == "outro"
+    assert resposta["topicos_disponiveis"]
 
 def test_progresso_salva_dentro_da_pasta_de_dados(tmp_path, monkeypatch):
     monkeypatch.setenv("CALMA_DATA_DIR", str(tmp_path))

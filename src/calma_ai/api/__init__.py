@@ -6,7 +6,7 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -89,6 +89,8 @@ class MensagemEstudante(BaseModel):
     mensagem: str = Field(max_length=2000)
     subject: str | None = Field(default=None, max_length=200)
     everyday_context: str | None = Field(default=None, max_length=300)
+    etapa_eja: Literal["EF", "EM"] | None = None
+    materia: Literal["matematica", "portugues"] | None = None
 
     @field_validator("student_id")
     @classmethod
@@ -175,7 +177,11 @@ async def chat(entrada: MensagemEstudante, request: Request) -> RespostaTurno:
 
     if entrada.subject is None and entrada.everyday_context is None:
         resultado = await asyncio.to_thread(
-            orquestrador_local.responder_estudante, entrada.student_id, entrada.mensagem
+            orquestrador_local.responder_estudante,
+            entrada.student_id,
+            entrada.mensagem,
+            entrada.etapa_eja,
+            entrada.materia,
         )
     else:
         resultado = await asyncio.to_thread(
@@ -185,11 +191,12 @@ async def chat(entrada: MensagemEstudante, request: Request) -> RespostaTurno:
                 "student_question": entrada.mensagem,
                 "subject": entrada.subject or CONTEUDO_NAO_INFORMADO,
                 "everyday_context": entrada.everyday_context or CONTEXTO_NAO_INFORMADO,
+                "etapa_eja": entrada.etapa_eja,
+                "materia": entrada.materia,
             },
             executar=orquestrador_local.executar_equipe,
         )
     return resultado.publico
-
 
 @app.post("/api/v1/turnos", response_model=TurnoResponse)
 async def criar_turno(req: TurnoRequest, request: Request) -> TurnoResponse:

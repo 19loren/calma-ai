@@ -85,14 +85,17 @@ def test_executar_equipe_encaminha_contexto_para_crew(monkeypatch):
 def test_run_processa_varios_turnos_ate_comando_sair(monkeypatch):
     respostas = iter(
         [
+            "EF",
             "Maximus",
+            "Matemática",
             "porcentagem",
             "conta de água",
             "Como calculo 10%?",
             "Eu tentei dividir por 10.",
             "SAIR",
         ]
-    )
+)
+
     processar_turno = Mock()
     monkeypatch.setattr(main, "load_dotenv", Mock())
     monkeypatch.setattr(main, "_perguntar", lambda *_args: next(respostas))
@@ -103,6 +106,8 @@ def test_run_processa_varios_turnos_ate_comando_sair(monkeypatch):
     assert processar_turno.call_count == 2
     assert processar_turno.call_args_list[0].args[0] == {
         "student_id": "Maximus",
+        "etapa_eja": "EF",
+        "materia": "matematica",
         "subject": "porcentagem",
         "everyday_context": "conta de água",
         "student_question": "Como calculo 10%?",

@@ -16,6 +16,8 @@ from calma_ai.tools.progresso import registrar_interacao, registrar_turno_reflex
 LOGGER = logging.getLogger(__name__)
 CONTEUDO_NAO_INFORMADO = "conteúdo curricular"
 CONTEXTO_NAO_INFORMADO = "situação do dia a dia"
+ETAPA_PADRAO = "EF"
+MATERIA_NAO_INFORMADA = "não informada"
 RESPOSTA_SEGURA_FALHA = (
     "Tive um problema técnico para validar a resposta agora. "
     "Você pode tentar novamente em instantes?"
@@ -84,6 +86,8 @@ def atender_turno(
 
     contexto = {
         **inputs,
+        "etapa_eja": inputs.get("etapa_eja") or ETAPA_PADRAO,
+        "materia": inputs.get("materia") or MATERIA_NAO_INFORMADA,
         "reflex_analysis": reflexo.resumo(),
         "reflex_response": reflexo.resposta or "",
         "eja_fewshot_examples": formatar_exemplos_diagnosticador(pergunta),
@@ -160,12 +164,19 @@ def atender_turno(
     )
 
 
-def responder_estudante(student_id: str, pergunta: str) -> ResultadoTurno:
+def responder_estudante(
+        student_id: str,
+        pergunta: str,
+        etapa_eja: str | None = None,
+        materia: str | None = None,
+        ) -> ResultadoTurno:
     return atender_turno(
         {
             "student_id": student_id,
             "student_question": pergunta,
             "subject": CONTEUDO_NAO_INFORMADO,
             "everyday_context": CONTEXTO_NAO_INFORMADO,
+            "etapa_eja": etapa_eja,
+            "materia": materia,
         }
     )

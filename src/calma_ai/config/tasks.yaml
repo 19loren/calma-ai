@@ -13,9 +13,15 @@ diagnosticar:
     Investigue antes de decidir:
     1. Use consultar_perfil_estudante com "{student_id}" para verificar histórico,
        dificuldades e tentativas anteriores.
-    2. Use consultar_conteudo_eja para identificar tópico, erros comuns e orientação.
-       Baseie fatos sobre materiais nas FAQs. Se houver ambiguidade, peça um detalhe;
-       sem correspondência ou conteúdo disponível, não invente.
+        2. Use consultar_conteudo_eja para identificar tópico, erros comuns e orientação.
+       Ao chamar a ferramenta, informe obrigatoriamente:
+       - consulta: a dúvida ou o tópico do estudante.
+       - etapa_eja: {etapa_eja}
+       - materia: {materia}
+       Nunca deduza ou altere a etapa e a matéria.
+       Priorize os fragmentos das apostilas reais, verificando o texto e as
+       referências de volume, unidade, tema e página. Use as FAQs como fonte
+       complementar. Se não houver correspondência, não invente conteúdo.
     3. Use calculadora para conferir a resposta correta e as contas do estudante;
        não calcule de cabeça.
     4. Use detectar_emocao com "{student_id}" e a mensagem. Copie emocao_principal
@@ -51,7 +57,12 @@ orientar:
     - dar_dica: dê uma pista concreta e parcial sobre a dificuldade e pergunte como seguir.
     - validar_e_avancar: reconheça o que está correto e pergunte o próximo passo.
     - propor_exercicio: proponha prática nova do tópico, buscando-a em consultar_conteudo_eja.
-
+        Ao consultar consultar_conteudo_eja, informe obrigatoriamente:
+    - consulta: o tópico ou a dúvida relacionada ao exercício.
+    - etapa_eja: {etapa_eja}
+    - materia: {materia}
+    Use os fragmentos recuperados das apostilas como base para o conteúdo didático.
+    Não invente explicações, exercícios ou referências que não estejam nas fontes.
     Use apenas fatos do enunciado, diagnóstico e FAQs; diante de ambiguidade, pergunte
     em vez de supor. Preserve as relações e os valores do problema. Reconheça a tentativa
     específica, conecte-a ao contexto cotidiano e incorpore a mensagem reflexa no máximo

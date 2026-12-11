@@ -1,5 +1,5 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+  import.meta.env.VITE_API_BASE_URL || '/api'
 ).replace(/\/+$/, '');
 
 async function request(path, options = {}) {
@@ -51,7 +51,7 @@ export function submitMathLesson({ studentId, lessonId, answers }) {
   });
 }
 
-export function sendChatMessage({ studentId, message, subject, everydayContext }) {
+export function sendChatMessage({ studentId, message, subject, everydayContext, materia }) {
   return request('/chat', {
     method: 'POST',
     body: JSON.stringify({
@@ -59,6 +59,7 @@ export function sendChatMessage({ studentId, message, subject, everydayContext }
       mensagem: message,
       subject,
       everyday_context: everydayContext,
+      materia,
     }),
   });
 }

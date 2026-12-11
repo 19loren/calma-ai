@@ -703,6 +703,7 @@ export function AppStoreProvider({ children }) {
         subject: contextOverrides.subject ?? topicDescription(state.topic),
         everydayContext:
           contextOverrides.everydayContext ?? contextDescription(state.context),
+          materia: state.activeSubject,
       });
       if (response.origem === 'falha') {
         dispatch({
