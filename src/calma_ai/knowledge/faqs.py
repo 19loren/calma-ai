@@ -21,6 +21,7 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 load_dotenv(dotenv_path=ROOT_DIR / ".env")
 
 DEFAULT_FAQ_PATH = ROOT_DIR / "data" / "faq" / "FAQ_CONSOLIDADO.md"
+DEFAULT_LOTES_DIR = ROOT_DIR / "data" / "faq" / "lotes"
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 DEFAULT_QDRANT_COLLECTION = "eja_conhecimento"
 MIN_SIMILARITY = 0.42
@@ -77,6 +78,15 @@ _METADATA_LINE = re.compile(r"^\*\*(.+?):\*\*\s*(.*)$")
 def faq_path() -> Path:
     return Path(os.getenv("CALMA_FAQ_PATH", str(DEFAULT_FAQ_PATH))).expanduser()
 
+def faq_paths() -> tuple[Path, ...]:
+    """FAQ_CONSOLIDADO.md + todos os .md de data/faq/lotes/."""
+    if os.getenv("CALMA_FAQ_PATH") is not None:
+        return (faq_path(),)
+    caminhos = [DEFAULT_FAQ_PATH]
+    pasta_lotes = Path(os.getenv("CALMA_LOTES_DIR", str(DEFAULT_LOTES_DIR))).expanduser()
+    if pasta_lotes.exists():
+        caminhos.extend(sorted(pasta_lotes.rglob("*.md")))
+    return tuple(caminhos)
 
 def parse_faqs(markdown: str) -> tuple[FAQ, ...]:
     lines = markdown.splitlines()
@@ -224,13 +234,33 @@ def _float_setting(name: str, default: float, *, minimum: float, maximum: float)
     return value
 
 
-@lru_cache(maxsize=4)
-def _load_index(path: Path, modified_ns: int, size: int, model_name: str) -> tuple[tuple[FAQ, ...], np.ndarray]:
-    del modified_ns, size
-    faqs = parse_faqs(path.read_text(encoding="utf-8"))
-    embeddings = _encode(_load_model(model_name), [_faq_text(faq) for faq in faqs])
-    return faqs, embeddings
+CorpusSignature = tuple[tuple[Path, int, int], ...]
 
+
+def _corpus_signature(paths: Sequence[Path]) -> CorpusSignature:
+    assinatura = []
+    for caminho in paths:
+        resolvido = caminho.resolve()
+        stat = resolvido.stat()
+        assinatura.append((resolvido, stat.st_mtime_ns, stat.st_size))
+    return tuple(assinatura)
+
+
+@lru_cache(maxsize=4)
+def _load_index(corpus: CorpusSignature, model_name: str) -> tuple[tuple[FAQ, ...], np.ndarray]:
+    faqs: list[FAQ] = []
+    for indice, (caminho, _mtime, _size) in enumerate(corpus):
+        try:
+            faqs.extend(parse_faqs(caminho.read_text(encoding="utf-8")))
+        except ValueError as erro:
+            if indice == 0:
+                raise
+            LOGGER.warning("Arquivo de lote ignorado na busca FAQ (%s): %s", caminho, erro)
+    ids = [faq.id for faq in faqs]
+    if len(set(ids)) != len(ids):
+        raise ValueError("A base FAQ contém identificadores duplicados entre arquivos.")
+    embeddings = _encode(_load_model(model_name), [_faq_text(faq) for faq in faqs])
+    return tuple(faqs), embeddings
 
 def _model_name() -> str:
     return os.getenv("CALMA_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL).strip()
@@ -359,10 +389,9 @@ def search_many_faqs(
         if qdrant_results is not None:
             return qdrant_results
 
-    corpus_path = (path or faq_path()).resolve()
-    stat = corpus_path.stat()
+    corpus = _corpus_signature((path,) if path is not None else faq_paths())
     model_name = _model_name()
-    faqs, faq_embeddings = _load_index(corpus_path, stat.st_mtime_ns, stat.st_size, model_name)
+    faqs, faq_embeddings = _load_index(corpus, model_name)
     nonempty_indices = [index for index, query in enumerate(queries) if query.strip()]
     query_embeddings = _encode(_load_model(model_name), [queries[index] for index in nonempty_indices])
     if query_embeddings.shape[1] != faq_embeddings.shape[1]:

@@ -32,7 +32,7 @@ export default function PortugueseSubjectPage() {
                 Matéria disponível
               </span>
               <h1 className="mt-3 text-3xl font-bold text-slate-900 dark:text-white">
-                Vamos de Português, Carlos?
+                Vamos de Português, {state.studentId}?
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                 Ler e escrever abrem caminhos. Explore textos que fazem parte da sua
@@ -111,69 +111,141 @@ export default function PortugueseSubjectPage() {
                 </p>
               </div>
 
-              <fieldset>
-                <legend className="mb-3 text-base font-semibold text-slate-900 dark:text-white">
-                  {activity.question}
-                </legend>
-                <div className="space-y-2">
-                  {activity.choices.map((answer) => {
-                    const selected = state.selectedPortugueseAnswer === answer.value;
-                    const correctAnswer = answer.value === activity.correctAnswer;
-                    const correct = state.portugueseAnswerSubmitted && correctAnswer;
-                    const incorrect =
-                      state.portugueseAnswerSubmitted && selected && !correctAnswer;
-                    return (
-                      <label
-                        key={answer.value}
-                        className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-sm transition ${
-                          correct
-                            ? 'border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
-                            : incorrect
-                              ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
-                              : selected
-                                ? 'border-violet-400 bg-violet-50 text-violet-900 dark:border-violet-700 dark:bg-violet-950/40 dark:text-violet-200'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                        }`}
+              {activity.responseType === 'written' ? (
+                <div className="space-y-3">
+                  <label
+                    htmlFor="portuguese-written-answer"
+                    className="block text-base font-semibold text-slate-900 dark:text-white"
+                  >
+                    {activity.question}
+                  </label>
+                  <textarea
+                    id="portuguese-written-answer"
+                    rows={5}
+                    maxLength={1200}
+                    value={state.portugueseWrittenAnswer}
+                    onChange={(event) =>
+                      actions.setPortugueseWrittenAnswer(event.target.value)
+                    }
+                    disabled={state.apiStatus === 'requesting'}
+                    placeholder="Escreva sua mensagem aqui..."
+                    className="w-full rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 text-base leading-relaxed text-slate-900 transition focus:border-violet-600 focus:bg-white focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:focus:border-violet-500 dark:focus:bg-slate-900"
+                  />
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    O texto será enviado ao tutor para receber uma orientação.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={
+                      !state.portugueseWrittenAnswer.trim() ||
+                      state.apiStatus === 'requesting'
+                    }
+                    onClick={() =>
+                      actions.submitPortugueseWriting(
+                        state.portugueseWrittenAnswer,
+                        activity,
+                      )
+                    }
+                    className="w-full rounded-2xl bg-violet-700 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-violet-600 dark:hover:bg-violet-500"
+                  >
+                    {state.apiStatus === 'requesting'
+                      ? 'Enviando texto ao tutor…'
+                      : 'Enviar meu texto ao tutor'}
+                  </button>
+                  {state.apiError && (
+                    <p
+                      role="status"
+                      className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                    >
+                      {state.apiError}
+                    </p>
+                  )}
+                  {state.portugueseWritingFeedback && (
+                    <div
+                      role="status"
+                      className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-4 text-sm leading-relaxed text-violet-950 dark:border-violet-800 dark:bg-violet-950/30 dark:text-violet-100"
+                    >
+                      <p className="font-semibold">Orientação do tutor</p>
+                      <p>{state.portugueseWritingFeedback}</p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          actions.completePortugueseWriting(activity.id)
+                        }
+                        className="rounded-xl bg-violet-700 px-4 py-2.5 font-semibold text-white transition hover:bg-violet-800 dark:bg-violet-600 dark:hover:bg-violet-500"
                       >
-                        <input
-                          type="radio"
-                          name="mutirao-answer"
-                          value={answer.value}
-                          checked={selected}
-                          onChange={() => actions.setPortugueseAnswer(answer.value)}
-                          className="accent-violet-600"
-                        />
-                        <span className="flex-1">{answer.label}</span>
-                        {correct && <span aria-label="Resposta correta">✓</span>}
-                      </label>
-                    );
-                  })}
+                        Concluir atividade e avançar
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </fieldset>
+              ) : (
+                <>
+                  <fieldset>
+                    <legend className="mb-3 text-base font-semibold text-slate-900 dark:text-white">
+                      {activity.question}
+                    </legend>
+                    <div className="space-y-2">
+                      {activity.choices.map((answer) => {
+                        const selected = state.selectedPortugueseAnswer === answer.value;
+                        const correctAnswer = answer.value === activity.correctAnswer;
+                        const correct = state.portugueseAnswerSubmitted && correctAnswer;
+                        const incorrect =
+                          state.portugueseAnswerSubmitted && selected && !correctAnswer;
+                        return (
+                          <label
+                            key={answer.value}
+                            className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-sm transition ${
+                              correct
+                                ? 'border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200'
+                                : incorrect
+                                  ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
+                                  : selected
+                                    ? 'border-violet-400 bg-violet-50 text-violet-900 dark:border-violet-700 dark:bg-violet-950/40 dark:text-violet-200'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="mutirao-answer"
+                              value={answer.value}
+                              checked={selected}
+                              onChange={() => actions.setPortugueseAnswer(answer.value)}
+                              className="accent-violet-600"
+                            />
+                            <span className="flex-1">{answer.label}</span>
+                            {correct && <span aria-label="Resposta correta">✓</span>}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
 
-              {state.portugueseAnswerSubmitted && (
-                <p
-                  role="status"
-                  className={`rounded-xl p-3 text-sm ${
-                    state.selectedPortugueseAnswer === activity.correctAnswer
-                      ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-                      : 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
-                  }`}
-                >
-                  {state.selectedPortugueseAnswer === activity.correctAnswer
-                    ? activity.success
-                    : activity.hint}
-                </p>
+                  {state.portugueseAnswerSubmitted && (
+                    <p
+                      role="status"
+                      className={`rounded-xl p-3 text-sm ${
+                        state.selectedPortugueseAnswer === activity.correctAnswer
+                          ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                          : 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
+                      }`}
+                    >
+                      {state.selectedPortugueseAnswer === activity.correctAnswer
+                        ? activity.success
+                        : activity.hint}
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={!state.selectedPortugueseAnswer}
+                    onClick={actions.submitPortugueseAnswer}
+                    className="w-full rounded-2xl bg-teal-700 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
+                  >
+                    Conferir minha resposta
+                  </button>
+                </>
               )}
-
-              <button
-                type="button"
-                disabled={!state.selectedPortugueseAnswer}
-                onClick={actions.submitPortugueseAnswer}
-                className="w-full rounded-2xl bg-teal-700 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
-              >
-                Conferir minha resposta
-              </button>
             </>
           )}
         </section>

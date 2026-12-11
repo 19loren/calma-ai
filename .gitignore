@@ -10,6 +10,7 @@ data/processed/
 data/estudantes/
 resultados/
 state/
+node_modules
 /frontend/node_modules/
 /frontend/dist/
 /data/pdf_brutos/EF/matematica/
@@ -17,3 +18,4 @@ state/
 /data/pdf_brutos/EF/portugues/
 /data/pdf_brutos/EM/portugues/
 
+/frontend/.vite/

@@ -34,7 +34,11 @@ export default function Header() {
             title="Abrir meu perfil e personalizar avatar"
             aria-label="Abrir meu perfil e personalizar avatar"
           >
-            <Avatar avatar={state.avatar} className="h-full w-full" />
+            <Avatar
+              avatar={state.avatar}
+              studentId={state.studentId}
+              className="h-full w-full"
+            />
             <span className="absolute inset-x-0 bottom-0 bg-slate-900/70 py-0.5 text-center text-[10px] font-medium text-white opacity-90 group-hover:opacity-100">
               Editar
             </span>
@@ -42,7 +46,7 @@ export default function Header() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-base font-semibold text-slate-900 dark:text-white">
-                Carlos Silva
+                {state.studentId}
               </span>
               <button
                 type="button"
@@ -54,6 +58,24 @@ export default function Header() {
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Folha de Exercícios Guiada • EJA
+            </p>
+            <p
+              role="status"
+              className={`mt-0.5 text-[11px] ${
+                state.apiStatus === 'online'
+                  ? 'text-emerald-700 dark:text-emerald-300'
+                  : state.apiStatus === 'requesting' || state.apiStatus === 'checking'
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              {state.apiStatus === 'online'
+                ? 'Tutor conectado'
+                : state.apiStatus === 'requesting'
+                  ? 'Consultando tutor…'
+                  : state.apiStatus === 'checking'
+                    ? 'Conectando à API…'
+                    : 'API desconectada'}
             </p>
           </div>
         </div>

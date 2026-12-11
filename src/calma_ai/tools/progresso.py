@@ -294,6 +294,9 @@ def registrar_interacao(
     estudante_id: str,
     pergunta: str,
     diagnostico: Diagnostico,
+    *,
+    resposta_tutor: str | None = None,
+    origem: str | None = None,
 ) -> Path | None:
     registro_turno = {
         "data": datetime.now(FUSO_HORARIO).isoformat(timespec="seconds"),
@@ -304,6 +307,10 @@ def registrar_interacao(
         "emocao": diagnostico.emocao,
         "sinal_pedagogico": diagnostico.sinal_pedagogico,
     }
+    if resposta_tutor is not None:
+        registro_turno["resposta_tutor"] = resposta_tutor
+    if origem is not None:
+        registro_turno["origem"] = origem
 
     def atualizar_perfil(perfil: dict[str, Any]) -> None:
         dominados = set(perfil.get("conceitos_dominados", []))
@@ -367,6 +374,53 @@ def registrar_interacao(
     atualizar_perfil(perfil)
 
     return _salvar_local_atomico(estudante_id, perfil)
+
+
+def registrar_turno_reflexo(
+    estudante_id: str,
+    pergunta: str,
+    *,
+    regra: str,
+    acao: str,
+    resposta_tutor: str,
+) -> Path | None:
+    """Registra uma resposta reflexa sem salvar o conteúdo de mensagens de crise."""
+    pergunta_salva = "[mensagem de crise omitida]" if regra == "R1" else pergunta
+    registro = {
+        "data": datetime.now(FUSO_HORARIO).isoformat(timespec="seconds"),
+        "pergunta": pergunta_salva,
+        "resposta_tutor": resposta_tutor,
+        "origem": "reflexo",
+        "regra_reflexa": regra,
+        "acao": acao,
+    }
+
+    db = _db()
+    if db is not None:
+        db["progresso"].update_one(
+            {"estudante_id": estudante_id},
+            {
+                "$setOnInsert": {"estudante_id": estudante_id},
+                "$push": {
+                    "historico": {
+                        "$each": [registro],
+                        "$slice": -LIMITE_HISTORICO,
+                    }
+                },
+            },
+            upsert=True,
+        )
+        db["sessoes_tutoria"].insert_one(
+            {"estudante_id": estudante_id, **registro}
+        )
+        return None
+
+    perfil = carregar_perfil(estudante_id)
+    historico = perfil.setdefault("historico", [])
+    historico.append(registro)
+    perfil["historico"] = historico[-LIMITE_HISTORICO:]
+    return _salvar_local_atomico(estudante_id, perfil)
+
 
 def _carregar_aulas_locais(materia: str | None = None) -> list[dict[str, Any]]:
     pasta_lotes = Path(os.getenv("CALMA_LOTES_DIR", ROOT_DIR / "data" / "faq" / "lotes"))

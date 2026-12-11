@@ -61,7 +61,7 @@ function ProgressBar({ progress, accent = 'teal' }) {
   );
 }
 
-function SubjectCard({ subject, eyebrow, icon, accent }) {
+function SubjectCard({ subjectId, subject, eyebrow, icon, accent }) {
   const { actions } = useAppStore();
 
   return (
@@ -104,7 +104,7 @@ function SubjectCard({ subject, eyebrow, icon, accent }) {
 
       <button
         type="button"
-        onClick={() => actions.openSubject(subject.id)}
+        onClick={() => actions.openSubject(subjectId)}
         className="mt-auto flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-200 dark:bg-teal-600 dark:hover:bg-teal-500 dark:focus:ring-teal-900"
       >
         Continuar estudando
@@ -179,7 +179,7 @@ function WelcomeHero() {
             Um passo de cada vez, no seu ritmo
           </span>
           <p className="mt-5 text-lg font-medium text-slate-600 dark:text-slate-300">
-            Olá, Carlos! Que bom ter você de volta.
+            Olá, {state.studentId}! Que bom ter você de volta.
           </p>
           <h1 className="mt-2 max-w-2xl text-3xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-4xl lg:text-[2.65rem]">
             O que vamos estudar hoje?
@@ -265,6 +265,7 @@ export default function HomePage() {
           {subjectCards.map((card) => (
             <SubjectCard
               key={card.id}
+              subjectId={card.id}
               subject={state.subjectProgress[card.id]}
               eyebrow={card.eyebrow}
               icon={card.icon}

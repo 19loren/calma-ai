@@ -105,7 +105,7 @@ uv sync
 ```
 
 ```dotenv
-GROQ_API_KEY=sua_chave
+GROQ_API_KEY=suachave
 CALMA_GROQ_MODEL=qwen/qwen3.8-27b
 ```
 
@@ -114,6 +114,11 @@ no `.env` e não deve ser adicionada ao Git. O fluxo reflexivo continua aplicand
 regras determinísticas antes de encaminhar a dúvida; no fluxo completo, a pergunta,
 o contexto e o identificador informado são enviados à Groq junto com o diagnóstico
 e os exemplos de treino.
+
+Cada chamada ao modelo limita a saída a 900 tokens, abaixo do limite de 1.000 tokens
+por minuto informado no plano usado nos testes. Esse limite é compartilhado entre
+chamadas: várias etapas do tutor ou outras requisições ainda podem esgotar a cota
+temporariamente. Respostas longas também podem ser truncadas.
 
 ## Uso
 
@@ -139,29 +144,40 @@ Depois de cada resposta, a conversa continua; digite `sair` no campo da dúvida 
 encerrar. O histórico é consultado para contextualizar os próximos turnos.
 Na primeira consulta a uma FAQ, os pesos do modelo de embeddings são baixados para
 `.venv/hf-cache` (ou para o caminho definido por `HF_HOME`).
-Este fluxo recebe a dúvida pelo terminal; a Groq é o provedor de LLM, não um endpoint
-HTTP público do Calma.AI.
 
-## Protótipo web React
+### Interface web e API
 
-A interface do protótipo em HTML também está organizada como uma aplicação React
-isolada em `frontend/`. Ela mantém os exercícios, o tutor demonstrativo, a
-gamificação e a personalização do avatar no navegador; ainda não está conectada ao
-backend Python.
+Configure `GROQ_API_KEY` no `.env` da raiz para habilitar as respostas completas do
+tutor. Inicie a API em um terminal, na raiz do repositório:
 
-Para instalar as dependências e iniciar o servidor de desenvolvimento:
+```powershell
+uv run api
+```
+
+Inicie a interface em outro terminal:
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-O build de produção pode ser gerado com `npm run build`. Os componentes ficam em
-`frontend/src/components/`, o estado compartilhado em `frontend/src/store/`, os
-hooks em `frontend/src/hooks/` e os dados em `frontend/src/data/`. A página inicial
-oferece as trilhas independentes de Matemática e Português, exemplos de etapas
-bloqueadas e concluídas e acesso à folha de exercícios.
+Abra o endereço mostrado pelo Vite (normalmente `http://localhost:5173`). A interface
+usa `http://127.0.0.1:8000` por padrão; para apontar a outro endereço, defina
+`VITE_API_BASE_URL` antes de iniciar o Vite. As tentativas e os pedidos de ajuda são
+enviados a `/chat`, e o histórico salvo no servidor é consultado em `/historico`.
+Em Matemática, a aba "Questões da trilha da API" carrega as aulas de
+`/trilhas/matematica` e envia as respostas para registrar a nota e desbloquear
+as próximas aulas; a prática com respostas escritas continua disponível na outra aba.
+O estado da conexão aparece no cabeçalho; o identificador pseudônimo do estudante
+pode ser alterado em Configurações. A documentação interativa da API fica em
+`http://127.0.0.1:8000/docs`.
+
+O catálogo original de exercícios e a gamificação da interface continuam locais; as
+aulas da trilha, o tutor e o histórico de conversas usam a API.
+O RAG consulta a base curricular e as FAQs quando a dúvida é encaminhada à equipe
+CrewAI; respostas reflexas e o carregamento/correção das questões da trilha não
+executam essa recuperação.
 
 ## Testes
 

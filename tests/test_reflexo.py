@@ -18,7 +18,16 @@ from calma_ai.reflexo import AcaoReflexa, decidir, perceber
         ("Como calculo 10% de 180?", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),
         ("não entendi juros", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),
         ("eu fiz 180 + 10", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),
+        ("Queria saber mais sobre fotossíntese", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),
+        ("Tenho prova de geografia sobre clima e relevo", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),
+        (
+            "Não lembro direito o que foi a Proclamação da República",
+            "R6",
+            AcaoReflexa.ENCAMINHAR_EQUIPE,
+            True,
+        ),
         ("Max", "R7", AcaoReflexa.PEDIR_DUVIDA, False),
+        ("valeu professor", "R7", AcaoReflexa.PEDIR_DUVIDA, False),
         ("beleza, valeu", "R7", AcaoReflexa.PEDIR_DUVIDA, False),
     ],
 )

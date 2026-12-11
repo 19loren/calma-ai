@@ -60,18 +60,20 @@ export default function TutorFeedback({ exercise }) {
         </div>
       )}
 
-      <p className="text-[16.5px] leading-relaxed text-slate-700 dark:text-slate-200">
+      <p aria-live="polite" className="text-[16.5px] leading-relaxed text-slate-700 dark:text-slate-200">
         {feedback.explanation}
       </p>
 
-      <div className={`space-y-1 rounded-2xl border p-4 ${styles.prompt}`}>
-        <span className="block text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
-          Próximo passo para você tentar:
-        </span>
-        <p className="text-[16.5px] font-medium leading-relaxed text-slate-900 dark:text-white">
-          {feedback.question}
-        </p>
-      </div>
+      {feedback.question && (
+        <div className={`space-y-1 rounded-2xl border p-4 ${styles.prompt}`}>
+          <span className="block text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+            Próximo passo para você tentar:
+          </span>
+          <p className="text-[16.5px] font-medium leading-relaxed text-slate-900 dark:text-white">
+            {feedback.question}
+          </p>
+        </div>
+      )}
 
       {completed && (
         <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border-2 border-emerald-500/70 bg-emerald-50 p-4 dark:bg-emerald-950/40 sm:flex-row sm:items-center sm:p-5">
