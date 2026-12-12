@@ -1,0 +1,31 @@
+# Blueprint do Render (render.com): New + > Blueprint > selecione este repositório.
+# Usa o Dockerfile da raiz. Os modelos de IA precisam de ~2 GB de RAM: use o
+# plano "standard" ou maior (o gratuito, com 512 MB, não comporta o torch).
+services:
+  - type: web
+    name: calma-ai
+    runtime: docker
+    plan: standard
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: calma-dados
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CALMA_GROQ_MODEL
+        value: qwen/qwen3.8-27b
+      - key: CALMA_PRECO_ENTRADA_USD_POR_1M
+        sync: false
+      - key: CALMA_PRECO_SAIDA_USD_POR_1M
+        sync: false
+      - key: CALMA_METRICAS_SALT
+        generateValue: true
+      - key: CALMA_METRICAS_TOKEN
+        sync: false
+      # Opcional: Mongo Atlas (replica set) para o progresso; sem ele, usa o disco.
+      - key: MONGODB_URI
+        sync: false

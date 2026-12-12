@@ -3,58 +3,80 @@ name: Testes automatizados
 on:
   push:
     branches:
-      - main
-      - feature/interface
+      - "**"
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
-    name: Testes do backend
+    name: Testes do backend (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
-    services:
-      mongodb:
-        image: mongo:7
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        # Versões suportadas pelo pyproject.toml (>=3.10, <3.12).
+        python-version: ["3.10", "3.11"]
 
     env:
-      MONGODB_TEST_URI: mongodb://localhost:27017
+      # progresso.py usa transações: o Mongo precisa estar em replica set.
+      MONGODB_TEST_URI: mongodb://localhost:27017/?replicaSet=rs0
+      # Falha (em vez de pular) se os testes de Mongo não puderem rodar.
+      CALMA_EXIGIR_MONGO: "1"
 
     steps:
-      - name: Baixar codigo
+      - name: Baixar código
         uses: actions/checkout@v4
-
-      - name: Configurar Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
 
       - name: Configurar uv
         uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
 
-      - name: Instalar dependencias
-        run: uv sync --locked --all-groups
+      - name: Configurar Python
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Instalar dependências (versões travadas no uv.lock)
+        run: uv sync --locked --all-groups --python ${{ matrix.python-version }}
+
+      - name: Subir MongoDB 7 em replica set
+        run: scripts/ci/iniciar_mongo_replicaset.sh
 
       - name: Executar testes
-        run: uv run pytest -q
+        run: >
+          uv run pytest
+          -rs
+          --junitxml=reports/junit.xml
+          --cov=calma_ai --cov=scripts
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml:reports/coverage.xml
+
+      - name: Publicar relatórios dos testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-backend-py${{ matrix.python-version }}
+          path: reports/
+          retention-days: 30
 
   frontend:
     name: Build do frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - name: Baixar codigo
+      - name: Baixar código
         uses: actions/checkout@v4
 
       - name: Configurar Node
@@ -64,10 +86,61 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Instalar dependencias
+      - name: Instalar dependências
         working-directory: frontend
         run: npm ci
 
       - name: Verificar build
         working-directory: frontend
         run: npm run build
+
+  e2e:
+    name: Testes ponta a ponta (interface + API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Instalar dependências do backend
+        run: uv sync --locked --python 3.11
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências do frontend
+        working-directory: frontend
+        run: npm ci
+
+      - name: Instalar navegador do Playwright
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Build do frontend (servido pela API)
+        working-directory: frontend
+        run: npm run build
+
+      - name: Executar testes ponta a ponta
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Publicar relatório do Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-e2e
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 30

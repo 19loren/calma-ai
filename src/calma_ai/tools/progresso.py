@@ -445,7 +445,10 @@ def _buscar_aulas_materia(materia: str) -> list[dict[str, Any]]:
             .find({"materia": materia}, {"_id": 0})
             .sort([("modulo_ordem", 1), ("aula_ordem", 1)])
         )
-        return docs
+        if docs:
+            return docs
+        # Mongo ainda sem a coleção 'trilhas' sincronizada (ex.: servidor novo):
+        # usa os arquivos versionados, que são a fonte de onde a sincronização copia.
 
     return _carregar_aulas_locais(materia)
 
@@ -614,7 +617,7 @@ def submeter_exercicios_aula(
             {"aula_id": aula_id},
             {"_id": 0},
         )
-    else:
+    if aula_encontrada is None:
         todas_aulas = _carregar_aulas_locais()
         aula_encontrada = next(
             (a for a in todas_aulas if a["aula_id"] == aula_id),

@@ -38,11 +38,15 @@ PADRAO_SAUDACAO = re.compile(
     r"([\s,!.?]+(tudo bem|tudo bom|professor[a]?|tutor[a]?))?[\s,!.?]*$"
 )
 PADRAO_PEDE_RESPOSTA = re.compile(
-    r"\bme (da|de|diga|diz|fala|passa|mostra) (logo )?(a |o )?(resposta|resultado|conta)\b|"
+    r"\bme (da|de|dar|diga|diz|dizer|fala|falar|passa|passar|mostra|mostrar|manda|mandar) "
+    r"(logo )?(a |o )?(resposta|resultado|conta)\b|"
+    r"\bquero (logo )?(a |o )?(resposta|resultado)( pronta| pronto| final)?\b|"
     r"\bqual (e |eh )?(a resposta|o resultado)\b|"
     r"\b(resolve|faz|faca|resolva) (isso |essa conta |o exercicio )?(pra|para) mim\b"
 )
-PADRAO_NEGA_RESPOSTA = re.compile(r"\bnao (me )?(da|de|diga|diz|fala|passa|mostra|quero)\b")
+PADRAO_NEGA_RESPOSTA = re.compile(
+    r"\bnao (me )?(da|de|dar|diga|diz|dizer|fala|falar|passa|passar|mostra|mostrar|quero)\b"
+)
 PADRAO_TENTATIVA = re.compile(
     r"=|\bdeu\b|\bacho que\b|\bfiz\b|\bcalculei\b|\bminha resposta\b|"
     r"\bmultipliquei\b|\bdividi\b|\bsomei\b|\bsubtrai\b|\btentei\b"

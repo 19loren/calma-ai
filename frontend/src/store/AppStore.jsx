@@ -106,7 +106,9 @@ function createInitialState() {
       avatar: false,
       settings: false,
       rewards: false,
+      metrics: false,
     },
+    tutorMode: 'desconhecido',
     shieldPopoverOpen: false,
     darkMode: false,
     toasts: [],
@@ -191,6 +193,7 @@ function setTutorResponse(state, response) {
   const labels = {
     reflexo: `Resposta reflexa${response.regra_reflexa ? ` • ${response.regra_reflexa}` : ''}`,
     equipe: 'Orientação do tutor',
+    basico: 'Orientação básica (tutor sem IA generativa)',
     falha: 'Falha no atendimento',
   };
   const details = [
@@ -476,7 +479,12 @@ function reducer(state, action) {
     case 'SET_STUDENT_ID':
       return { ...state, studentId: action.value };
     case 'API_STATUS':
-      return { ...state, apiStatus: action.value };
+      if (state.apiStatus === 'requesting' && action.value === 'online') return state;
+      return {
+        ...state,
+        apiStatus: action.value,
+        tutorMode: action.tutorMode ?? state.tutorMode,
+      };
     case 'API_HISTORY':
       return {
         ...state,
@@ -656,15 +664,30 @@ export function AppStoreProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
   const requestInFlight = useRef(false);
 
+  // Verifica a API ao abrir e a cada 20 s: se o servidor cair e voltar,
+  // a interface se reconecta sozinha, sem recarregar a página.
   useEffect(() => {
     let active = true;
-    checkApiHealth()
-      .then(() => {
-        if (active) dispatch({ type: 'API_STATUS', value: 'online' });
-      })
-      .catch(() => {
-        if (active) dispatch({ type: 'API_STATUS', value: 'offline' });
-      });
+    const check = () =>
+      checkApiHealth()
+        .then((health) => {
+          if (active) {
+            dispatch({ type: 'API_STATUS', value: 'online', tutorMode: health?.modo_tutor });
+          }
+        })
+        .catch(() => {
+          if (active) dispatch({ type: 'API_STATUS', value: 'offline' });
+        });
+    check();
+    const timer = setInterval(check, 20000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     getStudentHistory(state.studentId)
       .then((profile) => {
         if (active) {

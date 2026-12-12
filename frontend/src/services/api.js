@@ -2,20 +2,32 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || '/api'
 ).replace(/\/+$/, '');
 
-async function request(path, options = {}) {
+// A equipe de agentes faz várias chamadas ao LLM; o /chat pode levar dezenas de segundos.
+const DEFAULT_TIMEOUT_MS = 15000;
+const CHAT_TIMEOUT_MS = 120000;
+
+async function request(path, { timeoutMs = DEFAULT_TIMEOUT_MS, ...options } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
+      signal: controller.signal,
       headers: {
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
         ...options.headers,
       },
     });
-  } catch {
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new Error('O tutor demorou demais para responder. Tente novamente em instantes.');
+    }
     throw new Error(
       `Não foi possível conectar à API em ${API_BASE_URL}. Verifique se o servidor está em execução.`,
     );
+  } finally {
+    clearTimeout(timer);
   }
 
   const body = await response.json().catch(() => null);
@@ -54,6 +66,7 @@ export function submitMathLesson({ studentId, lessonId, answers }) {
 export function sendChatMessage({ studentId, message, subject, everydayContext, materia }) {
   return request('/chat', {
     method: 'POST',
+    timeoutMs: CHAT_TIMEOUT_MS,
     body: JSON.stringify({
       student_id: studentId,
       mensagem: message,
@@ -62,4 +75,8 @@ export function sendChatMessage({ studentId, message, subject, everydayContext, 
       materia,
     }),
   });
+}
+
+export function getMetrics() {
+  return request('/metricas');
 }

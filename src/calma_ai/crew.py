@@ -41,12 +41,21 @@ PALAVRAS_VAZIAS_RESPOSTA = frozenset(
 )
 
 
+class LLMNaoConfigurado(RuntimeError):
+    """GROQ_API_KEY ausente: a equipe CrewAI não pode ser executada."""
+
+
+def llm_configurado() -> bool:
+    load_dotenv(dotenv_path=ROOT_DIR / ".env")
+    return bool(os.getenv("GROQ_API_KEY", "").strip())
+
+
 def criar_llm_groq() -> LLM:
     """Cria o cliente Groq sem armazenar a chave no código ou na configuração YAML."""
     load_dotenv(dotenv_path=ROOT_DIR / ".env")
     api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError(
+        raise LLMNaoConfigurado(
             "GROQ_API_KEY não encontrada. Configure-a no .env da raiz do projeto."
         )
 

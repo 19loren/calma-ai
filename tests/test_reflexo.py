@@ -15,6 +15,10 @@ from calma_ai.reflexo import AcaoReflexa, decidir, perceber
         ("Não consigo entender porcentagem, sou burro", "R4", AcaoReflexa.ACOLHER, True),
         ("Me dá a resposta logo: quanto é 10% de 180?", "R5", AcaoReflexa.RECUSAR_RESPOSTA_PRONTA, True),
         ("Qual é o resultado de 3/4 de 200?", "R5", AcaoReflexa.RECUSAR_RESPOSTA_PRONTA, True),
+        # Infinitivo: é a frase enviada pelo botão "Me dá a resposta logo" da interface.
+        ("Pode me dar a resposta pronta?", "R5", AcaoReflexa.RECUSAR_RESPOSTA_PRONTA, True),
+        ("Pode me passar o resultado?", "R5", AcaoReflexa.RECUSAR_RESPOSTA_PRONTA, True),
+        ("Quero a resposta pronta", "R5", AcaoReflexa.RECUSAR_RESPOSTA_PRONTA, True),
         ("Como calculo 10% de 180?", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),
         ("não entendi juros", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),
         ("eu fiz 180 + 10", "R6", AcaoReflexa.ENCAMINHAR_EQUIPE, True),

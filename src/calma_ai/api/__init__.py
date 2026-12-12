@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.routing import APIRoute
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from calma_ai.api.contratos import (
@@ -26,6 +32,8 @@ from calma_ai.api.orquestrador import (
     ping_agentes,
 )
 import calma_ai.orquestrador as orquestrador_local
+from calma_ai.crew import llm_configurado
+from calma_ai.metricas import obter_registro
 from calma_ai.orquestrador import (
     CONTEUDO_NAO_INFORMADO,
     CONTEXTO_NAO_INFORMADO,
@@ -40,6 +48,19 @@ from calma_ai.tools.progresso import (
 load_dotenv()
 LOGGER = logging.getLogger(__name__)
 CAMPOS_GABARITO = {"correta_index", "resposta_correta", "gabarito"}
+ROOT_DIR = Path(__file__).resolve().parents[3]
+ORIGENS_CORS_PADRAO = "http://localhost:5173,http://127.0.0.1:5173"
+
+
+def _origens_cors() -> list[str]:
+    bruto = os.getenv("CALMA_CORS_ORIGINS", ORIGENS_CORS_PADRAO)
+    return [origem.strip() for origem in bruto.split(",") if origem.strip()]
+
+
+def _pasta_frontend() -> Path | None:
+    """Build do frontend (``npm run build``) servido pela própria API, se existir."""
+    pasta = Path(os.getenv("CALMA_FRONTEND_DIR", str(ROOT_DIR / "frontend" / "dist")))
+    return pasta if (pasta / "index.html").is_file() else None
 
 
 def _usar_agentes_http() -> bool:
@@ -78,10 +99,29 @@ async def lifespan(app_instancia: FastAPI):
 app = FastAPI(title="Calma.AI API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=_origens_cors(),
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# As rotas existem na raiz (compatibilidade, CLI, docs) e sob /api, que é o
+# prefixo usado pelo frontend tanto no Vite (proxy) quanto em produção.
+router = APIRouter()
+
+
+@app.middleware("http")
+async def medir_latencia(request: Request, call_next):
+    inicio = time.perf_counter()
+    status = 500
+    try:
+        resposta = await call_next(request)
+        status = resposta.status_code
+        return resposta
+    finally:
+        rota = request.scope.get("route")
+        # Arquivos do frontend (rota do SPA) não entram nas métricas da API.
+        if isinstance(rota, APIRoute) and rota.name != "spa":
+            duracao_ms = (time.perf_counter() - inicio) * 1000
+            obter_registro().registrar_requisicao(request.method, rota.path, status, duracao_ms)
 
 
 class MensagemEstudante(BaseModel):
@@ -150,12 +190,14 @@ def _para_turno_response(pub: RespostaTurno) -> TurnoResponse:
     )
 
 
-@app.get("/health")
+@router.get("/health")
 async def health(request: Request, verificar_agentes: bool = Query(default=False)) -> dict[str, Any]:
     modo_http = _usar_agentes_http()
     resposta: dict[str, Any] = {
         "status": "ok",
-        "groq_configurado": bool(os.getenv("GROQ_API_KEY", "").strip()),
+        "versao": os.getenv("CALMA_VERSAO", "dev"),
+        "groq_configurado": llm_configurado(),
+        "modo_tutor": "completo" if (modo_http or llm_configurado()) else "basico",
         "modo_agentes": "http" if modo_http else "local",
     }
     if modo_http or verificar_agentes:
@@ -163,7 +205,7 @@ async def health(request: Request, verificar_agentes: bool = Query(default=False
     return resposta
 
 
-@app.post("/chat", response_model=RespostaTurno)
+@router.post("/chat", response_model=RespostaTurno)
 async def chat(entrada: MensagemEstudante, request: Request) -> RespostaTurno:
     if _usar_agentes_http():
         turno = TurnoRequest(
@@ -172,7 +214,7 @@ async def chat(entrada: MensagemEstudante, request: Request) -> RespostaTurno:
             subject=entrada.subject or PADRAO_SUBJECT,
             everyday_context=entrada.everyday_context or PADRAO_COTIDIANO,
         )
-        resposta_http = await atender_turno_http(turno, request.app.state.http)
+        resposta_http = await _turno_http_com_metricas(turno, request, entrada.materia)
         return _para_resposta_turno(entrada.student_id, resposta_http)
 
     if entrada.subject is None and entrada.everyday_context is None:
@@ -182,6 +224,7 @@ async def chat(entrada: MensagemEstudante, request: Request) -> RespostaTurno:
             entrada.mensagem,
             entrada.etapa_eja,
             entrada.materia,
+            "api",
         )
     else:
         resultado = await asyncio.to_thread(
@@ -195,13 +238,34 @@ async def chat(entrada: MensagemEstudante, request: Request) -> RespostaTurno:
                 "materia": entrada.materia,
             },
             executar=orquestrador_local.executar_equipe,
+            canal="api",
         )
     return resultado.publico
 
-@app.post("/api/v1/turnos", response_model=TurnoResponse)
+async def _turno_http_com_metricas(
+    turno: TurnoRequest, request: Request, materia: str | None = None
+) -> TurnoResponse:
+    """Modo microsserviços: mede latência e uso (tokens ficam nos serviços)."""
+    inicio = time.perf_counter()
+    resposta = await atender_turno_http(turno, request.app.state.http)
+    try:
+        obter_registro().registrar_turno(
+            student_id=turno.student_id,
+            origem=resposta.origem,
+            regra_reflexa=resposta.regra_reflexa,
+            duracao_ms=(time.perf_counter() - inicio) * 1000,
+            materia=materia,
+            canal="http",
+        )
+    except Exception:
+        LOGGER.exception("Não foi possível registrar as métricas do turno.")
+    return resposta
+
+
+@router.post("/v1/turnos", response_model=TurnoResponse)
 async def criar_turno(req: TurnoRequest, request: Request) -> TurnoResponse:
     if _usar_agentes_http():
-        return await atender_turno_http(req, request.app.state.http)
+        return await _turno_http_com_metricas(req, request)
 
     subject = CONTEUDO_NAO_INFORMADO if req.subject == PADRAO_SUBJECT else req.subject
     context = CONTEXTO_NAO_INFORMADO if req.everyday_context == PADRAO_COTIDIANO else req.everyday_context
@@ -214,16 +278,17 @@ async def criar_turno(req: TurnoRequest, request: Request) -> TurnoResponse:
             "everyday_context": context,
         },
         executar=orquestrador_local.executar_equipe,
+        canal="api",
     )
     return _para_turno_response(resultado.publico)
 
 
-@app.get("/historico/{student_id}")
+@router.get("/historico/{student_id}")
 def historico(student_id: str) -> dict[str, Any]:
     return carregar_perfil(_validar_id_param(student_id))
 
 
-@app.get("/trilhas/{materia}")
+@router.get("/trilhas/{materia}")
 def trilha(materia: str, student_id: str = Query(..., min_length=1, max_length=64)):
     materia_limpa = materia.strip()
     if not materia_limpa:
@@ -232,7 +297,7 @@ def trilha(materia: str, student_id: str = Query(..., min_length=1, max_length=6
     return _sem_gabarito(listar_trilha_materia(materia_limpa, id_limpo))
 
 
-@app.post("/trilhas/{aula_id}/submeter")
+@router.post("/trilhas/{aula_id}/submeter")
 def submeter(aula_id: str, entrada: RespostasAula):
     try:
         return submeter_exercicios_aula(entrada.student_id, aula_id, entrada.respostas)
@@ -243,7 +308,69 @@ def submeter(aula_id: str, entrada: RespostasAula):
         raise HTTPException(status_code=status, detail=str(erro)) from erro
 
 
+def _autorizar_metricas(
+    x_metricas_token: str | None = Header(default=None),
+    token: str | None = Query(default=None),
+) -> None:
+    """Se CALMA_METRICAS_TOKEN estiver definido, exige o token (header ou query)."""
+    esperado = os.getenv("CALMA_METRICAS_TOKEN", "").strip()
+    if not esperado:
+        return
+    recebido = (x_metricas_token or token or "").strip()
+    if not recebido or not hmac.compare_digest(recebido, esperado):
+        raise HTTPException(status_code=401, detail="Token de métricas inválido.")
+
+
+@router.get("/metricas")
+def metricas(
+    x_metricas_token: str | None = Header(default=None),
+    token: str | None = Query(default=None),
+) -> dict[str, Any]:
+    """Uso, latência, tokens e custo estimado (sem dados pessoais)."""
+    _autorizar_metricas(x_metricas_token, token)
+    return obter_registro().resumo()
+
+
+@router.get("/metricas/prometheus", response_class=PlainTextResponse)
+def metricas_prometheus(
+    x_metricas_token: str | None = Header(default=None),
+    token: str | None = Query(default=None),
+) -> str:
+    _autorizar_metricas(x_metricas_token, token)
+    return obter_registro().prometheus()
+
+
+app.include_router(router)
+app.include_router(router, prefix="/api", include_in_schema=False)
+
+
+def montar_frontend(aplicacao: FastAPI, pasta: Path | None) -> None:
+    """Serve o build do React e devolve index.html para as rotas do SPA."""
+    if pasta is None:
+        return
+    if (pasta / "assets").is_dir():
+        aplicacao.mount("/assets", StaticFiles(directory=pasta / "assets"), name="assets")
+
+    @aplicacao.get("/{caminho:path}", include_in_schema=False)
+    def spa(caminho: str) -> FileResponse:
+        if caminho.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Rota da API não encontrada.")
+        arquivo = (pasta / caminho).resolve()
+        if caminho and arquivo.is_file() and arquivo.is_relative_to(pasta.resolve()):
+            return FileResponse(arquivo)
+        return FileResponse(pasta / "index.html")
+
+
+montar_frontend(app, _pasta_frontend())
+
+
 def run() -> None:
     import uvicorn
 
-    uvicorn.run("calma_ai.api:app", host="127.0.0.1", port=8000)
+    uvicorn.run(
+        "calma_ai.api:app",
+        host=os.getenv("CALMA_HOST", "127.0.0.1"),
+        port=int(os.getenv("PORT", os.getenv("CALMA_PORT", "8000"))),
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+    )

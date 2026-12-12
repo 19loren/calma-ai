@@ -1,0 +1,27 @@
+# Mantém a imagem pequena e sem segredos.
+.git
+.github
+.venv
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.coverage
+reports
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+data/estudantes
+data/metricas
+data/raw
+data/processed
+resultados
+state
+docs
+tests
+# Dos notebooks, só o train.jsonl é lido pela aplicação (copiado explicitamente).
+notebooks
+!notebooks/eja_diagnosticador_dataset/data/final/train.jsonl

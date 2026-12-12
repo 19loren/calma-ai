@@ -19,3 +19,18 @@ node_modules
 /data/pdf_brutos/EM/portugues/
 
 /frontend/.vite/
+
+# Metadados locais do CLI CrewAI
+.crewai/
+
+# Backups automáticos gerados pelo notebook 02 (o Git já guarda o histórico)
+notebooks/eja_diagnosticador_dataset/data/interim/*_versao_anterior_*.jsonl
+
+# Métricas locais de uso/latência/custo
+data/metricas/
+/frontend/test-results/
+/frontend/playwright-report/
+
+# Saídas de testes e cobertura
+.coverage
+reports/

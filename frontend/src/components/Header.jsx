@@ -61,6 +61,11 @@ export default function Header() {
             </p>
             <p
               role="status"
+              title={
+                state.tutorMode === 'basico'
+                  ? 'Sem GROQ_API_KEY no servidor: o tutor usa regras e perguntas-guia, sem IA generativa.'
+                  : undefined
+              }
               className={`mt-0.5 text-[11px] ${
                 state.apiStatus === 'online'
                   ? 'text-emerald-700 dark:text-emerald-300'
@@ -70,7 +75,9 @@ export default function Header() {
               }`}
             >
               {state.apiStatus === 'online'
-                ? 'Tutor conectado'
+                ? state.tutorMode === 'basico'
+                  ? 'Tutor conectado · modo básico'
+                  : 'Tutor conectado'
                 : state.apiStatus === 'requesting'
                   ? 'Consultando tutor…'
                   : state.apiStatus === 'checking'
@@ -150,6 +157,15 @@ export default function Header() {
                 d="M8 21h8m-4-4v4m-7-17h14v4a7 7 0 01-14 0V4zm0 2H4v2a4 4 0 004 4m12-6h3v2a4 4 0 01-4 4"
               />
             </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => actions.setModal('metrics', true)}
+            className="rounded-xl bg-slate-100 p-2 text-lg leading-none text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            title="Métricas de uso, latência, tokens e custo"
+            aria-label="Abrir métricas"
+          >
+            <span aria-hidden="true">📊</span>
           </button>
           <button
             type="button"

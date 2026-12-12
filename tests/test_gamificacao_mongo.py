@@ -15,6 +15,10 @@ def mongo_teste(monkeypatch):
     uri = os.getenv("MONGODB_TEST_URI", "").strip()
 
     if not uri:
+        # No CI os testes de Mongo são obrigatórios: pular em silêncio
+        # esconderia uma regressão na gamificação.
+        if os.getenv("CALMA_EXIGIR_MONGO") == "1":
+            pytest.fail("MONGODB_TEST_URI é obrigatória quando CALMA_EXIGIR_MONGO=1.")
         pytest.skip("MONGODB_TEST_URI não configurada.")
 
     cliente = MongoClient(uri, serverSelectionTimeoutMS=10000)
@@ -441,3 +445,18 @@ def test_submissao_concorrente_em_materias_diferentes(mongo_teste):
     })
 
     assert recompensas == 2
+
+
+def test_trilha_usa_arquivos_versionados_quando_mongo_nao_tem_aulas(mongo_teste):
+    # Banco novo: nenhuma aula sincronizada na coleção 'trilhas'.
+    trilha = progresso.listar_trilha_materia("matematica", "aluno_sem_sync")
+    assert trilha and trilha[0]["aula_id"] == "MAT-M01-A01"
+    assert trilha[0]["status"] != "bloqueada"
+
+    resultado = progresso.submeter_exercicios_aula("aluno_sem_sync", "MAT-M01-A01", [1, 2])
+
+    assert resultado["aprovado"] is True
+    # A nota vai para o Mongo mesmo com as aulas vindas dos arquivos.
+    documento = mongo_teste["progresso"].find_one({"estudante_id": "aluno_sem_sync"})
+    assert documento is not None
+    assert "MAT-M01-A01" in documento["aulas_concluidas"]

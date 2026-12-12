@@ -33,22 +33,31 @@ Progresso do estudante salvo em data/estudantes/<id>.json
 
 ```text
 .
-├── .crewai/               # Metadados de execução do CLI CrewAI
 ├── .env                   # Configuração local (não versionar)
+├── .env.example           # Todas as variáveis, comentadas (copie para .env)
 ├── .gitignore             # Arquivos locais e saídas que não entram no Git
 ├── src/calma_ai/          # Aplicação do tutor
 │   ├── config/            # Instruções dos agentes e tarefas
 │   ├── knowledge/         # Dados curriculares, consulta e recuperação de FAQs
-│   └── tools/             # Calculadora, consulta de conteúdo e progresso
+│   ├── tools/             # Calculadora, conteúdo, emoção, progresso e locais
+│   ├── api/               # API HTTP (FastAPI) e modo de microsserviços
+│   └── metricas.py        # Métricas de uso, latência, tokens e custo
+├── frontend/              # Interface React (Vite + Tailwind) e testes E2E
 ├── data/
 │   ├── faq/               # Base de FAQs usada pelo RAG
 │   └── datasets/
 │       └── faq_qa/        # Exemplos JSONL para QA com recuperação de FAQs
 ├── scripts/ml/            # Pré-processamento e treinamento opcionais de slides
+├── scripts/deploy/        # Download dos modelos para a imagem e smoke test
+├── scripts/ci/            # MongoDB em replica set para os testes
+├── notebooks/             # Geração do dataset do diagnosticador e experimentos
 ├── tests/                 # Testes automatizados
 ├── docs/                  # Exemplos e material de apoio
 ├── pyproject.toml         # Dependências, comandos e configuração do projeto
 ├── uv.lock                # Versões resolvidas das dependências
+├── Dockerfile             # Imagem única: interface + API + modelos de IA
+├── docker-compose.yml     # App + MongoDB, pronto para um servidor
+├── render.yaml            # Blueprint para deploy no Render
 └── README.md              # Este guia
 ```
 
@@ -73,15 +82,15 @@ Progresso do estudante salvo em data/estudantes/<id>.json
   exemplos `chosen` lexicalmente semelhantes e incluí-los como referência de estilo
   no diagnóstico. Isso não treina nem altera os pesos do LLM; `val.jsonl` e
   `test.jsonl` não são enviados ao modelo.
-- **Classificador de emoções:** `src/rede_neural_tfidf.ipynb` continua sendo um
+- **Classificador de emoções:** `notebooks/experimentos_emocao/rede_neural_tfidf.ipynb` continua sendo um
   experimento separado e não faz parte do fluxo do tutor. Os CSVs de emoções e os
   pesos/preprocessadores treinados precisam ser disponibilizados antes de integrá-lo.
 - **Exemplos para testar o tutor:** [`docs/exemplos_perguntas.md`](docs/exemplos_perguntas.md).
 
 As bases em `data/faq/` e `data/datasets/` são versionadas. Já `data/raw/`,
 `data/processed/`, `data/estudantes/`, `resultados/`, `state/` e o ambiente virtual
-são pastas locais/de saída e ficam fora do Git. O diretório `.crewai/` contém
-metadados da execução do CLI CrewAI; não faz parte do código do tutor.
+são pastas locais/de saída e ficam fora do Git, assim como `data/metricas/` e
+`.crewai/` (metadados locais do CLI CrewAI).
 
 No fluxo completo, acolhimentos e limites do agente reflexivo são incorporados à
 orientação do tutor em uma única resposta. Perguntas-guia são sugestões: o tutor deve
@@ -94,20 +103,27 @@ adaptá-las à dúvida, à tentativa e ao contexto reais do estudante.
 
 ## Setup
 
-Requer Python 3.10 ou 3.11, [uv](https://docs.astral.sh/uv/) e uma chave da API Groq.
-Configure a chave no `.env` da raiz do projeto:
+Requer Python 3.10 ou 3.11, [uv](https://docs.astral.sh/uv/), Node 20+ (interface)
+e, para o tutor completo, uma chave da API Groq. Sem a chave, o tutor funciona no
+**modo básico** (agente reflexivo e perguntas-guia, sem IA generativa).
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
 pip install uv
-uv sync
+uv sync                      # dependências travadas no uv.lock
+copy .env.example .env       # Linux/macOS: cp .env.example .env
 ```
 
 ```dotenv
 GROQ_API_KEY=suachave
 CALMA_GROQ_MODEL=qwen/qwen3.8-27b
+CALMA_PRECO_ENTRADA_USD_POR_1M=   # preços do modelo, para o custo nas métricas
+CALMA_PRECO_SAIDA_USD_POR_1M=
 ```
+
+O torch é instalado na versão CPU (índice `pytorch-cpu` no `pyproject.toml`), sem
+os pacotes de CUDA. Grupos opcionais: `uv sync --group ml` (classificação de
+slides), `uv sync --group curadoria` (extração de PDFs) e `uv sync --all-groups`
+(tudo, inclusive testes).
 
 `CALMA_GROQ_MODEL` é opcional; esse é o padrão usado pelo projeto. A chave permanece
 no `.env` e não deve ser adicionada ao Git. O fluxo reflexivo continua aplicando
@@ -163,8 +179,8 @@ npm run dev
 ```
 
 Abra o endereço mostrado pelo Vite (normalmente `http://localhost:5173`). A interface
-usa `http://127.0.0.1:8000` por padrão; para apontar a outro endereço, defina
-`VITE_API_BASE_URL` antes de iniciar o Vite. As tentativas e os pedidos de ajuda são
+chama a API pelo prefixo `/api`, que o Vite repassa para `http://127.0.0.1:8000`;
+para apontar a outro endereço, defina `VITE_API_BASE_URL` antes de iniciar o Vite. As tentativas e os pedidos de ajuda são
 enviados a `/chat`, e o histórico salvo no servidor é consultado em `/historico`.
 Em Matemática, a aba "Questões da trilha da API" carrega as aulas de
 `/trilhas/matematica` e envia as respostas para registrar a nota e desbloquear
@@ -172,6 +188,13 @@ as próximas aulas; a prática com respostas escritas continua disponível na ou
 O estado da conexão aparece no cabeçalho; o identificador pseudônimo do estudante
 pode ser alterado em Configurações. A documentação interativa da API fica em
 `http://127.0.0.1:8000/docs`.
+
+**Como em produção (uma porta só):** `cd frontend && npm run build` e depois
+`uv run api`. A API passa a servir a interface em `http://127.0.0.1:8000/` e as
+rotas em `/api/...`. É assim que a imagem Docker roda.
+
+O botão **📊** no cabeçalho abre o painel de métricas (uso, latência, tokens e
+custo); veja [Métricas](#métricas).
 
 O catálogo original de exercícios e a gamificação da interface continuam locais; as
 aulas da trilha, o tutor e o histórico de conversas usam a API.
@@ -181,9 +204,57 @@ executam essa recuperação.
 
 ## Testes
 
-```powershell
-uv run pytest
+Todos rodam no GitHub Actions a cada push (`.github/workflows/tests.yml` e
+`docker.yml`), com relatórios JUnit, cobertura e do Playwright como artefatos.
+
+```bash
+uv sync --all-groups
+uv run pytest                      # unidade e integração (sem rede, sem chaves)
 ```
+
+Os testes não chamam Groq, Qdrant nem Hugging Face: `tests/conftest.py` isola cada
+teste com uma chave fictícia e pastas temporárias. Os testes de gamificação usam um
+MongoDB **em replica set** (o progresso usa transações):
+
+```bash
+scripts/ci/iniciar_mongo_replicaset.sh     # requer Docker
+MONGODB_TEST_URI="mongodb://localhost:27017/?replicaSet=rs0" CALMA_EXIGIR_MONGO=1 uv run pytest
+```
+
+Sem `MONGODB_TEST_URI` esses 9 testes são pulados localmente; no CI,
+`CALMA_EXIGIR_MONGO=1` faz o pulo virar falha.
+
+Testes ponta a ponta da interface (sobem a API real servindo o build, em desktop
+e celular):
+
+```bash
+cd frontend && npm ci && npx playwright install chromium
+npm run build && npm run e2e
+```
+
+A imagem Docker é testada com a pilha completa (app + Mongo) e
+`scripts/deploy/smoke_test.sh`.
+
+## Métricas
+
+Cada turno registra origem da resposta, latência (total e do LLM), tokens e custo
+estimado; cada rota HTTP registra volume, erros e latência. Veja no painel **📊**
+da interface, em `GET /api/metricas` ou em `GET /api/metricas/prometheus`.
+Os turnos ficam em `data/metricas/turnos.jsonl` (sobrevivem a reinícios) e o
+estudante é registrado só como hash. Definições exatas, fórmulas e como
+reproduzir os números: [`docs/metricas.md`](docs/metricas.md).
+
+## Deploy
+
+```bash
+cp .env.example .env      # GROQ_API_KEY, preços, CALMA_METRICAS_SALT
+docker compose up -d --build
+scripts/deploy/smoke_test.sh http://localhost:8000
+```
+
+Sobe interface + API (porta 8000) e MongoDB. A cada push na `main`, o CI publica a
+imagem testada em `ghcr.io/19loren/calma-ai`. Opções (VPS, imagem pronta, Render),
+requisitos de memória e HTTPS: [`docs/deploy.md`](docs/deploy.md).
 
 ## Classificação de materiais da EJA
 
@@ -191,8 +262,9 @@ Coloque os arquivos `.pptx` em `data/raw` ou informe outra pasta para extrair
 títulos e textos dos slides e gerar os embeddings:
 
 ```powershell
-python scripts/ml/prep_eja.py
-python scripts/ml/prep_eja.py --input-dir "C:\caminho\para\apresentacoes"
+uv sync --group ml
+uv run python scripts/ml/prep_eja.py
+uv run python scripts/ml/prep_eja.py --input-dir "C:\caminho\para\apresentacoes"
 ```
 
 O pré-processamento grava a planilha estruturada e os conjuntos de embeddings
@@ -205,7 +277,7 @@ apresentações distintas por categoria. O script salva também os grupos de cad
 conjunto para auditoria. Depois, treine e avalie o MLP:
 
 ```powershell
-python scripts/ml/treino_mlp_eja.py
+uv run python scripts/ml/treino_mlp_eja.py
 ```
 
 Os gráficos são salvos em `resultados/sup/graficos` e o modelo em
@@ -214,8 +286,8 @@ O modelo é avaliado na validação e no teste final com F1-macro; o teste não 
 usado para ajuste. A curva de aprendizado também usa folds agrupados por
 apresentação. O SMOTE é aplicado somente ao treino e ignorado com aviso quando
 não há classes suficientes para balancear.
-As dependências específicas desses utilitários estão listadas no início de cada
-script; elas não são necessárias para executar o tutor.
+As dependências desses utilitários ficam no grupo `ml` (`uv sync --group ml`); elas
+não são necessárias para executar o tutor.
 
 ## Recuperação de FAQs (RAG)
 
