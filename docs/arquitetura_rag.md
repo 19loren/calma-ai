@@ -1,87 +1,93 @@
 # Arquitetura técnica do RAG e dos agentes
 
-Este documento descreve como o CalmaAI utiliza modelos de embeddings, recuperação de conhecimento (RAG) e agentes de linguagem para apoiar a aprendizagem de estudantes da Educação de Jovens e Adultos (EJA).
+Este documento descreve como o CalmaAI utiliza recuperação de conhecimento (RAG), modelos de embeddings e agentes de linguagem para apoiar a aprendizagem de estudantes da Educação de Jovens e Adultos (EJA).
 
-A arquitetura combina três fontes de conhecimento pedagógico, mecanismos distintos de recuperação e uma equipe de três agentes responsáveis pelo diagnóstico, orientação e revisão das respostas.
+A arquitetura combina três fontes de conhecimento pedagógico, mecanismos distintos de recuperação e uma equipe de três agentes responsáveis pelo diagnóstico, pela orientação e pela revisão das respostas.
 
-É importante distinguir dois tipos de modelos utilizados no sistema:
+É importante distinguir dois componentes:
 
-- **Modelo de embeddings:** transforma textos em vetores numéricos para permitir a comparação semântica entre consultas e materiais.
+- **Modelo de embeddings:** transforma textos em representações vetoriais utilizadas na recuperação semântica de informações.
 - **LLM (Large Language Model):** interpreta o contexto, realiza o raciocínio pedagógico e gera as mensagens apresentadas ao estudante.
 
-O encoder de embeddings não gera respostas e não é treinado neste projeto. A geração textual é responsabilidade do LLM utilizado pelos agentes.
+O modelo de embeddings não gera respostas. O LLM é responsável pela geração textual dos agentes. O encoder utilizado para os embeddings é pré-treinado e não é treinado pela equipe neste projeto.
 
-## Resumo da arquitetura
+## 1. Visão geral da arquitetura
 
-O fluxo de atendimento combina uma etapa inicial determinística, recuperação de conhecimento e geração de respostas por agentes de linguagem.
+O atendimento começa com uma etapa determinística, anterior à execução dos agentes de linguagem.
 
-De forma simplificada:
+O fluxo geral funciona da seguinte maneira:
 
 1. O estudante envia uma mensagem.
 2. O mecanismo reflexivo analisa a mensagem por meio de regras determinísticas.
-3. Se a situação puder ser tratada diretamente, o sistema apresenta uma resposta reflexiva sem acionar a equipe de LLMs.
-4. Quando necessário, a equipe CrewAI é acionada.
-5. O diagnosticador investiga a dificuldade e consulta as fontes de conhecimento.
-6. O tutor utiliza o diagnóstico e as referências recuperadas para elaborar uma orientação socrática.
-7. O revisor avalia a resposta e verifica se ela respeita os critérios pedagógicos.
+3. Se a situação puder ser tratada diretamente, o sistema apresenta uma resposta sem acionar a equipe CrewAI.
+4. Quando é necessária uma intervenção pedagógica, a mensagem é encaminhada ao orquestrador.
+5. O diagnosticador analisa a dificuldade e pode consultar o histórico, as ferramentas pedagógicas e as fontes de conhecimento.
+6. O tutor utiliza o diagnóstico para elaborar uma orientação socrática.
+7. O revisor avalia a mensagem produzida pelo tutor.
 8. Guardrails determinísticos validam a saída antes de sua apresentação ao estudante.
 
-A recuperação de conhecimento acontece por meio da ferramenta `consultar_conteudo_eja`, que combina três fontes pedagógicas:
+A recuperação de conhecimento é realizada pela ferramenta `consultar_conteudo_eja`, que reúne três fontes:
 
 - Conteúdos curriculares locais.
 - FAQs consolidadas.
 - Fragmentos das apostilas reais da EJA.
 
-Essas fontes possuem mecanismos de recuperação diferentes, mas seus resultados podem ser disponibilizados aos agentes como contexto para a elaboração das respostas.
+Cada fonte utiliza um mecanismo de recuperação próprio. A ferramenta reúne os resultados disponíveis quando é chamada pelos agentes.
 
-## Componentes principais
+## 2. Componentes principais
 
 | Componente | Responsabilidade |
 |---|---|
-| `data/faq/FAQ_CONSOLIDADO.md` | Base versionada de FAQs, com perguntas, respostas e metadados de origem. |
-| `data/faq/lotes/` | Diretório padrão de arquivos complementares da base FAQ. |
-| `src/calma_ai/knowledge/conteudos.json` | Conteúdos curriculares locais e respectivas palavras-chave. |
-| `src/calma_ai/knowledge/conteudos.py` | Carrega os conteúdos locais e realiza a busca por correspondência textual. |
+| `data/faq/FAQ_CONSOLIDADO.md` | Base principal versionada de FAQs. |
+| `data/faq/lotes/` | Diretório padrão de arquivos Markdown complementares da base FAQ. |
+| `src/calma_ai/knowledge/conteudos.json` | Cadastro local de tópicos curriculares e palavras-chave. |
+| `src/calma_ai/knowledge/conteudos.py` | Carrega os tópicos locais e realiza a busca textual. |
 | `src/calma_ai/knowledge/faqs.py` | Faz o parsing das FAQs, gera embeddings e realiza a recuperação semântica. |
 | `src/calma_ai/knowledge/apostilas.py` | Recupera fragmentos das apostilas armazenados no Qdrant. |
-| `src/calma_ai/tools/conteudo.py` | Integra as três fontes de conhecimento em uma única ferramenta para os agentes. |
+| `src/calma_ai/tools/conteudo.py` | Integra as três fontes em uma ferramenta disponível aos agentes. |
 | `src/calma_ai/config/agents.yaml` | Define os papéis, objetivos e limites de iteração dos agentes. |
 | `src/calma_ai/config/tasks.yaml` | Define as instruções e os critérios das tarefas de diagnóstico, orientação e revisão. |
 | `src/calma_ai/crew.py` | Configura os agentes, suas ferramentas, o LLM e a sequência de execução. |
 | `src/calma_ai/reflexo.py` | Implementa o mecanismo reflexivo baseado em regras determinísticas. |
 | `src/calma_ai/orquestrador.py` | Coordena o atendimento, o encaminhamento reflexivo, a execução da equipe e o registro dos turnos. |
-| `src/calma_ai/models.py` | Define os modelos estruturados utilizados nos resultados do diagnóstico e da revisão. |
-| `scripts/avaliar_faqs.py` | Avalia a recuperação semântica das FAQs e calibra os critérios de aceitação. |
+| `src/calma_ai/models.py` | Define os modelos estruturados utilizados no diagnóstico e na revisão. |
+| `scripts/avaliar_faqs.py` | Avalia a recuperação semântica das FAQs e calibra seus critérios de aceitação. |
 | `data/datasets/faq_qa/` | Conjunto de dados utilizado na avaliação da recuperação de FAQs. |
 
-## Fontes de conhecimento
+## 3. Fontes de conhecimento
 
-A ferramenta `consultar_conteudo_eja` reúne três fontes pedagógicas. Embora sejam consultadas pela mesma ferramenta, cada uma possui uma estratégia própria de recuperação.
+A ferramenta `consultar_conteudo_eja`, implementada em `src/calma_ai/tools/conteudo.py`, reúne três fontes pedagógicas. Embora estejam disponíveis por meio da mesma ferramenta, elas possuem estratégias de recuperação diferentes.
 
-### 1. Conteúdos curriculares locais
+### 3.1. Conteúdos curriculares locais
 
-Os conteúdos curriculares estão organizados em `src/calma_ai/knowledge/conteudos.json`.
+Os conteúdos curriculares estão organizados em:
 
-A busca é realizada pela função `buscar_topico`, implementada em `conteudos.py`.
+`src/calma_ai/knowledge/conteudos.json`
 
-O funcionamento é baseado em correspondência textual:
+A busca é realizada pela função `buscar_topico`, implementada em `src/calma_ai/knowledge/conteudos.py`.
+
+O mecanismo utiliza correspondência textual:
 
 1. A consulta é normalizada, removendo diferenças de acentuação e convertendo o texto para minúsculas.
 2. O sistema compara a consulta com os tópicos cadastrados.
 3. Também verifica a presença de palavras-chave associadas a cada tópico.
 4. Retorna o tópico com maior correspondência ou informa que não encontrou um resultado.
 
-Essa busca não utiliza embeddings nem uma coleção vetorial. É uma recuperação local baseada em palavras-chave.
+Essa busca não utiliza embeddings nem uma coleção vetorial. É uma recuperação local baseada em correspondência textual e palavras-chave.
 
-### 2. FAQs consolidadas
+Quando nenhum tópico é identificado, a ferramenta integrada pode disponibilizar a relação de tópicos cadastrados.
 
-As FAQs são utilizadas para recuperar perguntas, respostas e referências de materiais pedagógicos relacionados à dúvida do estudante.
+### 3.2. FAQs consolidadas
 
-A base padrão está em:
+As FAQs permitem recuperar perguntas, respostas e referências de materiais pedagógicos relacionados à dúvida do estudante.
+
+O arquivo principal padrão é:
 
 `data/faq/FAQ_CONSOLIDADO.md`
 
-O sistema também permite carregar arquivos complementares em um diretório de lotes, cujo padrão é `data/faq/lotes/`.
+O sistema também permite carregar arquivos Markdown complementares em um diretório de lotes, cujo padrão é:
+
+`data/faq/lotes/`
 
 O processamento é realizado em `src/calma_ai/knowledge/faqs.py`.
 
@@ -96,7 +102,7 @@ Cada FAQ é tratada como uma unidade completa, contendo:
 - Páginas ou slides.
 - Origem do material.
 
-Não há divisão da FAQ em chunks nem aplicação de overlap. O registro completo é utilizado na representação vetorial.
+Não há divisão de cada FAQ em chunks nem aplicação de overlap. O registro completo é utilizado na representação vetorial.
 
 O texto utilizado para gerar o embedding é composto por:
 
@@ -107,15 +113,17 @@ Tema: <tema>
 Material: <nome do documento>
 ```
 
-Os metadados de fonte, PDF, páginas e origem são preservados para identificação e rastreabilidade, mas não fazem parte do texto utilizado para calcular o embedding.
+Os metadados de fonte, PDF, páginas e origem são preservados para identificação e rastreabilidade. Eles não fazem parte do texto utilizado para calcular o embedding.
 
 #### Configuração dos arquivos FAQ
 
-O caminho da base principal pode ser alterado pela variável `CALMA_FAQ_PATH`.
+O caminho da base principal pode ser alterado pela variável:
 
-O comportamento da configuração é o seguinte:
+`CALMA_FAQ_PATH`
 
-- Sem `CALMA_FAQ_PATH`, o sistema utiliza o arquivo padrão `data/faq/FAQ_CONSOLIDADO.md` e procura arquivos Markdown complementares no diretório de lotes.
+O comportamento é o seguinte:
+
+- Quando `CALMA_FAQ_PATH` não está definida, o sistema utiliza o arquivo padrão `data/faq/FAQ_CONSOLIDADO.md` e procura arquivos Markdown complementares no diretório de lotes.
 - O diretório de lotes pode ser alterado pela variável `CALMA_LOTES_DIR`.
 - Quando `CALMA_FAQ_PATH` está definida, a implementação utiliza somente o arquivo indicado, sem acrescentar automaticamente os arquivos do diretório de lotes.
 
@@ -127,13 +135,21 @@ Quando `QDRANT_URL` e `QDRANT_API_KEY` estão configurados, a busca de FAQs util
 
 `eja_conhecimento`
 
-O nome da coleção pode ser alterado por `QDRANT_COLLECTION`.
+O nome da coleção pode ser alterado pela variável:
+
+`QDRANT_COLLECTION`
 
 O sistema gera o embedding da consulta e utiliza a busca vetorial do Qdrant para recuperar as FAQs mais próximas semanticamente.
 
 Se o Qdrant não estiver configurado ou ocorrer uma falha durante a consulta, a implementação utiliza uma recuperação local como alternativa.
 
-Nesse modo local:
+Há uma particularidade importante: quando a consulta ao Qdrant é concluída normalmente, mas não retorna resultados, a implementação mantém esse resultado vazio. A ausência de correspondências, por si só, não aciona o fallback local.
+
+Também existe uma condição específica: quando `CALMA_FAQ_PATH` está definida, a busca utiliza o arquivo indicado e não segue pelo caminho de consulta ao Qdrant.
+
+#### Recuperação local das FAQs
+
+No modo local:
 
 1. A base FAQ é carregada e validada.
 2. O encoder gera um embedding para cada FAQ.
@@ -144,7 +160,7 @@ Nesse modo local:
 
 O índice local é calculado em memória. Não se trata de uma segunda coleção persistida no Qdrant.
 
-### 3. Apostilas reais da EJA
+### 3.3. Apostilas reais da EJA
 
 Além das FAQs, o CalmaAI utiliza fragmentos de apostilas reais da Educação de Jovens e Adultos.
 
@@ -156,7 +172,9 @@ Os fragmentos estão armazenados na coleção padrão:
 
 `eja_apostilas`
 
-O nome da coleção pode ser alterado por `CALMA_APOSTILAS_COLLECTION`.
+O nome da coleção pode ser alterado pela variável:
+
+`CALMA_APOSTILAS_COLLECTION`
 
 A consulta é convertida em embedding utilizando o mesmo modelo de embeddings empregado na recuperação das FAQs.
 
@@ -165,7 +183,7 @@ Antes da busca vetorial, são aplicados dois filtros obrigatórios:
 - Etapa da EJA: `EF` ou `EM`.
 - Matéria: `matematica` ou `portugues`.
 
-Esses filtros restringem a recuperação aos materiais correspondentes à etapa e à disciplina informadas no contexto do estudante.
+Esses filtros restringem a recuperação aos materiais correspondentes à etapa e à disciplina informadas na consulta.
 
 A busca utiliza o Qdrant e retorna até cinco fragmentos por consulta, por padrão.
 
@@ -182,13 +200,30 @@ Cada resultado pode conter:
 - Texto do fragmento.
 - Pontuação de similaridade.
 
-Dessa forma, o sistema não recupera apenas um conteúdo textual: também preserva informações que permitem identificar de qual material e página veio a referência.
+Dessa forma, o sistema preserva informações que permitem identificar de qual material e página veio a referência recuperada.
 
-O limiar mínimo de similaridade pode ser configurado por `CALMA_APOSTILAS_MIN_SIMILARITY`. Seu padrão é `0`, o que significa que não há um limiar positivo adicional configurado por essa variável.
+O limiar mínimo de similaridade pode ser configurado por:
 
-Diferentemente da recuperação de FAQs, a busca das apostilas depende da conexão com o Qdrant. Se a conexão ou a consulta falhar, a ferramenta registra o erro e informa que a recuperação das apostilas não foi concluída. Não há fallback local implementado para essa fonte.
+`CALMA_APOSTILAS_MIN_SIMILARITY`
 
-## Modelo de embeddings e representação vetorial
+Seu padrão é `0`, o que significa que não há um limiar positivo adicional configurado por essa variável.
+
+Diferentemente da recuperação de FAQs, a busca das apostilas depende da conexão com o Qdrant. Se a conexão ou a consulta falhar, a ferramenta registra o erro e informa que a recuperação das apostilas não foi concluída.
+
+Não há fallback local implementado para essa fonte.
+
+#### Parâmetros obrigatórios da busca de apostilas
+
+A função de recuperação exige valores válidos para etapa e matéria:
+
+- `etapa_eja`: `EF` ou `EM`.
+- `materia`: `matematica` ou `portugues`.
+
+O orquestrador utiliza `EF` como etapa padrão quando ela não é informada. Para a matéria, utiliza o valor `não informada` quando não recebe essa informação.
+
+Esse valor não é aceito pela busca de apostilas. Nesse caso, a recuperação dessa fonte falha e a ferramenta registra o status correspondente. Portanto, a matéria precisa estar corretamente informada para que a busca das apostilas seja realizada.
+
+## 4. Modelo de embeddings e representação vetorial
 
 O modelo padrão utilizado para gerar embeddings é:
 
@@ -202,37 +237,18 @@ A configuração pode ser substituída pela variável:
 
 `CALMA_EMBEDDING_MODEL`
 
-O artefato padrão utilizado neste projeto possui um encoder Transformer baseado em BERT, com 12 camadas, 12 cabeças de atenção e dimensão oculta de 384. O pipeline Sentence Transformers também utiliza um módulo de pooling por média dos tokens.
+### Como os embeddings são utilizados
 
-Essas características descrevem o modelo padrão. A substituição por outro encoder pode alterar suas propriedades e dimensões.
+O processo pode ser compreendido em quatro etapas:
 
-### Como o encoder transforma texto em vetor
+1. **Tokenização:** o texto é dividido em tokens ou subpalavras.
+2. **Representação contextual:** o modelo Transformer processa os tokens e considera as relações entre eles.
+3. **Pooling:** o Sentence Transformers reúne as representações dos tokens em um único vetor.
+4. **Normalização:** o vetor é normalizado para facilitar a comparação entre diferentes representações.
 
-A geração de embeddings ocorre, de forma simplificada, nas seguintes etapas:
+O resultado é um embedding: uma representação numérica do texto em um espaço vetorial aprendido durante o pré-treinamento do modelo.
 
-1. **Tokenização:** o texto é dividido em tokens ou subpalavras, com a inclusão dos tokens especiais exigidos pelo modelo.
-2. **Representação contextual:** os tokens passam pelas camadas Transformer, que utilizam mecanismos de autoatenção para considerar as relações entre as palavras da sequência.
-3. **Pooling:** o módulo do Sentence Transformers calcula a média das representações dos tokens válidos, produzindo um único vetor para o texto.
-4. **Normalização:** o vetor é normalizado para comprimento unitário, facilitando a comparação entre diferentes representações.
-
-O mecanismo de autoatenção pode ser representado, de forma simplificada, pela equação:
-
-```text
-Attention(Q, K, V) = softmax(Q Kᵀ / √dₖ) V
-```
-
-Nessa expressão:
-
-- `Q` representa as consultas.
-- `K` representa as chaves.
-- `V` representa os valores.
-- `dₖ` representa a dimensão das chaves.
-
-A autoatenção permite que a representação de cada token considere os demais tokens da sequência.
-
-O resultado final é um embedding denso: um vetor numérico que representa o texto em um espaço vetorial aprendido durante o pré-treinamento do modelo.
-
-As dimensões desse vetor não possuem interpretação direta individual. A representação não é uma probabilidade de relevância nem uma avaliação da veracidade do conteúdo.
+As dimensões desse vetor não possuem interpretação direta individual. O embedding não representa uma probabilidade de relevância nem uma avaliação da veracidade do conteúdo.
 
 ### Representação das consultas e dos documentos
 
@@ -241,24 +257,19 @@ O mesmo encoder é utilizado para representar as consultas e os documentos.
 Na recuperação das FAQs, o sistema codifica:
 
 - A pergunta original do estudante, durante a consulta.
-- O texto composto por pergunta, resposta, tema e nome do material, durante a representação da FAQ.
+- O texto composto por pergunta, resposta, tema e nome do documento, durante a representação da FAQ.
 
 Na recuperação das apostilas, o texto da consulta também é codificado pelo mesmo modelo antes de ser enviado ao Qdrant.
 
-Portanto, não existe um encoder separado para cada tipo de consulta. As duas recuperações semânticas reutilizam a mesma configuração de embeddings, mas consultam coleções distintas e possuem critérios próprios.
+Portanto, as duas recuperações semânticas reutilizam a mesma configuração de embeddings, mas consultam coleções distintas e possuem critérios próprios.
 
-### Similaridade de cosseno
+### Similaridade entre os vetores
 
 Após a geração dos embeddings, o sistema compara os vetores para identificar quais materiais estão semanticamente mais próximos da consulta.
 
-Como os vetores são normalizados, a similaridade de cosseno pode ser calculada por meio do produto escalar:
+Na recuperação local das FAQs, os embeddings são normalizados. Por isso, o produto escalar entre os vetores equivale à similaridade de cosseno.
 
-```text
-similaridade(consulta, documento) =
-embedding_consulta · embedding_documento
-```
-
-Na recuperação local das FAQs, o código utiliza uma operação matricial para calcular as pontuações:
+O cálculo utilizado na implementação local é:
 
 ```text
 scores = query_embeddings @ faq_embeddings.T
@@ -270,7 +281,7 @@ Uma pontuação maior indica maior proximidade vetorial, mas não representa uma
 
 A similaridade é um critério de recuperação, não uma comprovação da qualidade ou da veracidade do conteúdo.
 
-## Critérios de recuperação das FAQs
+## 5. Critérios de recuperação das FAQs
 
 A função `search_faqs` realiza a busca de uma consulta, enquanto `search_many_faqs` permite processar várias consultas em lote.
 
@@ -292,6 +303,8 @@ Os principais parâmetros são:
 
 Os parâmetros de similaridade e ambiguidade podem ser alterados por variáveis de ambiente.
 
+O limiar é aplicado tanto na recuperação local quanto na consulta ao Qdrant, quando o valor é maior que zero.
+
 ### Identificação de ambiguidade
 
 O sistema verifica se os dois primeiros resultados possuem pontuações muito próximas.
@@ -306,19 +319,21 @@ Quando a margem padrão é `0.0`, somente resultados empatados na pontuação s�
 
 Uma margem positiva permite identificar resultados próximos, mesmo quando suas pontuações não são exatamente iguais.
 
-A sinalização de ambiguidade não apaga as referências recuperadas. Ela permite que a ferramenta e os agentes considerem a necessidade de solicitar mais contexto ao estudante, em vez de escolher um material por suposição.
+A sinalização de ambiguidade não apaga as referências recuperadas. Ela permite que os agentes considerem a necessidade de solicitar mais contexto ao estudante, em vez de escolher um material por suposição.
 
-### Diferença entre limiar operacional e calibração experimental
+### Filtros opcionais da busca FAQ
 
-O código atual define `0.42` como limiar padrão para a recuperação de FAQs.
+A implementação de `search_faqs` oferece parâmetros opcionais de matéria (`materia`) e aula (`aula_id`).
 
-O valor `0.625`, mencionado em registros anteriores de avaliação, corresponde a um resultado experimental de calibração realizado com um conjunto de validação. Ele não é o valor padrão definido atualmente na implementação.
+Entretanto, a ferramenta integrada `consultar_conteudo_eja` chama `search_faqs(consulta)` sem fornecer esses filtros.
 
-Essa distinção é importante porque o resultado de uma calibração não altera automaticamente as variáveis de ambiente nem o comportamento operacional do sistema.
+Portanto, não se deve afirmar que a busca integrada de FAQs filtra automaticamente os resultados por etapa, matéria ou aula.
 
-## Índice vetorial e ciclo de vida
+Os filtros obrigatórios de etapa e matéria descritos anteriormente pertencem à recuperação das apostilas.
 
-A recuperação de FAQs possui dois caminhos:
+## 6. Índice vetorial e ciclo de vida
+
+A recuperação de FAQs possui dois caminhos principais.
 
 **Busca pelo Qdrant:**
 
@@ -334,15 +349,15 @@ A recuperação de FAQs possui dois caminhos:
 - Armazena o índice em cache durante a execução.
 - Compara a consulta com os vetores armazenados em memória.
 
-O índice local é reconstruído quando são identificadas alterações relevantes na base, como caminho, data de modificação, tamanho dos arquivos ou nome do modelo.
+O índice local é mantido em cache e sua assinatura considera informações dos arquivos, como caminho, data de modificação e tamanho, além do nome do modelo.
 
-Os pesos do encoder são carregados pelo Sentence Transformers e mantidos no cache local do Hugging Face.
+Os pesos do encoder são carregados pelo Sentence Transformers e podem ser mantidos no cache local do Hugging Face.
 
-As variáveis `HF_HOME`, `HF_HUB_CACHE` e `CALMA_EMBEDDING_MODEL` permitem controlar aspectos do cache e da configuração do modelo.
+As variáveis `HF_HOME` e `HF_HUB_CACHE` permitem controlar aspectos do cache. A variável `CALMA_EMBEDDING_MODEL` permite alterar o modelo utilizado.
 
 A recuperação das apostilas utiliza uma coleção separada no Qdrant e não compartilha o índice local de fallback das FAQs.
 
-## Integração das fontes com os agentes
+## 7. Integração das fontes com os agentes
 
 A ferramenta `consultar_conteudo_eja`, implementada em `src/calma_ai/tools/conteudo.py`, reúne os resultados das três fontes de conhecimento.
 
@@ -350,9 +365,9 @@ Ela recebe os seguintes parâmetros:
 
 - `consulta`: dúvida ou tópico que deve ser pesquisado.
 - `etapa_eja`: etapa informada no contexto, `EF` ou `EM`.
-- `materia`: matéria informada, `matematica` ou `portugues`.
+- `materia`: matéria informada no contexto, `matematica` ou `portugues`.
 
-A ferramenta executa:
+Quando é executada, a ferramenta realiza:
 
 1. `buscar_topico`, para procurar correspondências na base curricular local.
 2. `search_faqs`, para recuperar FAQs semanticamente relacionadas.
@@ -360,12 +375,17 @@ A ferramenta executa:
 
 Os resultados são reunidos em uma estrutura que contém o tópico identificado, as referências FAQ, os fragmentos das apostilas e os respectivos estados de recuperação.
 
-Cada fonte possui seu próprio tratamento de indisponibilidade:
+### Tratamento dos resultados
 
-- Se a busca FAQ não encontrar correspondências, o status indica ausência de resultados.
-- Se a base FAQ não estiver disponível, a ferramenta registra essa condição.
-- Se a recuperação das apostilas falhar, a ferramenta registra o erro e informa o status correspondente.
-- Se o tópico curricular não for identificado, a ferramenta pode disponibilizar a relação de tópicos existentes.
+A ferramenta registra separadamente o estado das fontes:
+
+- **Conteúdos locais:** se nenhum tópico for identificado, o resultado indica `outro` e pode disponibilizar os tópicos cadastrados.
+- **FAQs:** pode indicar correspondência, ambiguidade, ausência de correspondência ou indisponibilidade da base.
+- **Apostilas:** pode indicar correspondência, ausência de correspondência ou erro na recuperação.
+
+Há uma particularidade no tratamento de erros: a ferramenta trata explicitamente `FileNotFoundError` na recuperação de FAQs. Outros erros nessa busca não são convertidos automaticamente para o mesmo status de indisponibilidade.
+
+Na recuperação das apostilas, as exceções são capturadas e registradas, e o resultado indica o status de erro.
 
 A ferramenta não transforma automaticamente uma fonte em outra. Por exemplo, uma falha no Qdrant das apostilas não significa que a busca FAQ tenha sido utilizada como substituta.
 
@@ -379,9 +399,11 @@ O funcionamento pode ser compreendido por meio das três etapas clássicas:
 
 O RAG não consiste em inserir toda a base de conhecimento no prompt. A ferramenta recupera referências relacionadas à consulta, e os agentes recebem os resultados para orientar a geração.
 
-As instruções de grounding ajudam a reduzir respostas sem sustentação nas fontes, mas não garantem, isoladamente, a correção factual de toda resposta produzida.
+As instruções dos agentes priorizam o uso das referências recuperadas, especialmente os fragmentos das apostilas reais para sustentar o conteúdo didático.
 
-## Agentes e orquestração
+Essas instruções ajudam a reduzir respostas sem sustentação nas fontes, mas não garantem, isoladamente, a correção factual de toda resposta produzida.
+
+## 8. Agentes e orquestração
 
 O CalmaAI utiliza três agentes de linguagem, organizados em sequência pelo CrewAI por meio de `Process.sequential`.
 
@@ -397,20 +419,38 @@ O modelo padrão é:
 
 A configuração pode ser alterada pela variável `CALMA_GROQ_MODEL`. A chave de acesso é fornecida por `GROQ_API_KEY`.
 
+A configuração atual do LLM utiliza:
+
+- Temperatura: `0.2`.
+- Limite de tokens de resposta: `900`.
+
 O modelo de embeddings e o LLM possuem responsabilidades diferentes: o primeiro realiza a representação vetorial dos textos; o segundo executa o raciocínio e a geração das respostas.
 
-### 1. Diagnosticador pedagógico
+### 8.1. Diagnosticador pedagógico
 
 O diagnosticador é responsável por interpretar a mensagem do estudante e identificar a dificuldade principal.
 
-Antes de decidir a próxima ação pedagógica, ele pode utilizar ferramentas para:
+Ele trabalha nos bastidores, sem conversar diretamente com o estudante.
+
+Antes de decidir a próxima ação pedagógica, suas instruções determinam que utilize ferramentas para:
 
 - Consultar o histórico e o perfil do estudante.
-- Consultar as três fontes de conhecimento por meio de `consultar_conteudo_eja`.
+- Consultar a ferramenta `consultar_conteudo_eja`.
 - Verificar cálculos utilizando a calculadora.
 - Obter estimativas de sinais emocionais.
 
-O agente produz um diagnóstico estruturado, contendo informações como tópico, dificuldade identificada, raciocínio do estudante, resposta esperada, justificativa e próxima ação pedagógica.
+A consulta à ferramenta de conteúdo recebe a etapa e a matéria informadas no contexto. As instruções orientam o agente a não deduzir esses valores por conta própria.
+
+O diagnosticador produz um diagnóstico estruturado, contendo:
+
+- Tópico identificado.
+- Conceitos dominados.
+- Dificuldade principal.
+- Indicação de correção do raciocínio do estudante.
+- Resposta esperada, conferida pela calculadora.
+- Próxima ação pedagógica.
+- Justificativa.
+- Estimativa de emoção e sinal pedagógico, quando disponíveis.
 
 As ações possíveis incluem:
 
@@ -419,9 +459,9 @@ As ações possíveis incluem:
 - `validar_e_avancar`: quando o raciocínio está correto, mas ainda incompleto.
 - `propor_exercicio`: quando o estudante demonstrou domínio e pode praticar novamente.
 
-O diagnosticador trabalha nos bastidores e não conversa diretamente com o estudante.
+As estimativas emocionais são utilizadas como apoio pedagógico, não como diagnóstico psicológico.
 
-### 2. Tutor socrático
+### 8.2. Tutor socrático
 
 O tutor recebe o diagnóstico como contexto e transforma a decisão pedagógica em uma orientação clara e acolhedora.
 
@@ -429,15 +469,25 @@ Seu papel é conduzir o estudante ao próximo passo do raciocínio, sem entregar
 
 Ele utiliza o método socrático, trabalhando uma ideia por vez e fazendo perguntas que incentivem a construção do conhecimento.
 
-O tutor também pode consultar novamente a ferramenta `consultar_conteudo_eja`, por exemplo, para localizar exercícios relacionados ao tópico estudado.
+O tutor também possui acesso à ferramenta `consultar_conteudo_eja`. Pode utilizá-la novamente, por exemplo, para localizar exercícios relacionados ao tópico estudado.
 
-As instruções da tarefa orientam que as respostas sejam breves, em português brasileiro, respeitosas e adequadas ao contexto de estudantes adultos da EJA.
+As instruções da tarefa orientam que as respostas sejam:
 
-### 3. Revisor pedagógico
+- Breves e em português brasileiro.
+- Respeitosas e adequadas ao contexto de estudantes adultos da EJA.
+- Baseadas no enunciado, no diagnóstico e nas referências disponíveis.
+- Concentradas em uma ideia por turno.
+- Finalizadas com uma pergunta orientadora, ou com o exercício proposto.
+
+O tutor adapta o acolhimento e o ritmo conforme o sinal pedagógico, sem informar ao estudante qual emoção foi estimada.
+
+### 8.3. Revisor pedagógico
 
 O revisor é responsável por avaliar a mensagem produzida pelo tutor antes de sua apresentação ao estudante.
 
-Ele verifica aspectos como:
+Ele recebe o diagnóstico e a orientação do tutor como contexto.
+
+Verifica aspectos como:
 
 - Clareza e coerência.
 - Respeito e adequação pedagógica.
@@ -445,52 +495,80 @@ Ele verifica aspectos como:
 - Ausência de revelação da resposta final.
 - Presença de uma pergunta orientadora.
 
-O revisor recebe o diagnóstico e a orientação produzida pelo tutor como contexto. Se identificar problemas, pode reescrever a mensagem para atender aos critérios definidos.
+Se identificar problemas, pode reescrever a mensagem para atender aos critérios definidos.
 
-O resultado é estruturado por meio do modelo `RespostaRevisada`.
+O resultado é estruturado por meio do modelo `RespostaRevisada`, definido em `src/calma_ai/models.py`.
 
-## Mecanismo reflexivo e fluxo de atendimento
+O revisor também possui acesso à ferramenta `buscar_recursos_educacionais`, que é diferente da ferramenta de RAG.
 
-Antes da execução da equipe CrewAI, o sistema utiliza o mecanismo reflexivo implementado em `src/calma_ai/reflexo.py`.
+Essa ferramenta permite buscar recursos educacionais em uma região informada, como bibliotecas, instituições de ensino e unidades do Sesc. Ela utiliza o adaptador `BuscarLocaisEducacaoTool`, implementado em `src/calma_ai/tools/locais.py`, que consulta o Geoapify com dados do OpenStreetMap.
+
+Essa busca não é uma fonte de conteúdo curricular e não participa da recuperação vetorial das FAQs ou das apostilas.
+
+A ferramenta não verifica a gratuidade dos locais nem garante seus horários de funcionamento. Quando essas informações não estão disponíveis, elas são apresentadas como não verificadas.
+
+## 9. Mecanismo reflexivo e fluxo de atendimento
+
+Antes da execução da equipe CrewAI, o sistema utiliza o mecanismo reflexivo implementado em:
+
+`src/calma_ai/reflexo.py`
 
 Essa etapa é determinística e baseada em regras explícitas de decisão. Não é um quarto agente de linguagem e não utiliza o LLM para decidir o encaminhamento inicial.
 
-O mecanismo analisa a mensagem e pode responder diretamente em situações que não exigem a execução completa da equipe, como determinados casos de saudação, acolhimento, esclarecimento e encaminhamento.
+O mecanismo normaliza a mensagem e aplica regras em ordem de prioridade. A primeira regra correspondente determina a ação.
 
-Quando identifica a necessidade de uma intervenção pedagógica mais elaborada, encaminha a mensagem ao orquestrador, que executa a equipe CrewAI.
+As sete regras são:
+
+| Regra | Situação identificada | Comportamento |
+|---|---|---|
+| R1 | Sinal de crise emocional | Apresenta uma resposta de apoio diretamente, sem encaminhar à equipe CrewAI. |
+| R2 | Mensagem vazia | Solicita que o estudante informe sua dúvida, sem encaminhar à equipe. |
+| R3 | Apenas uma saudação | Apresenta uma saudação e pergunta o que o estudante deseja estudar, sem encaminhar à equipe. |
+| R4 | Sinal de desânimo ou ansiedade | Prepara uma resposta acolhedora e uma pergunta-guia, encaminhando a mensagem à equipe. |
+| R5 | Pedido de resposta pronta | Prepara uma resposta que não entrega o resultado e encaminha a mensagem à equipe. |
+| R6 | Dúvida de conteúdo | Encaminha a mensagem à equipe para atendimento pedagógico. |
+| R7 | Nenhuma dúvida identificada | Solicita esclarecimento, sem encaminhar à equipe. |
+
+Nas regras R4 e R5, a resposta reflexiva e a pergunta-guia são encaminhadas como contexto para a equipe, em vez de serem apresentadas isoladamente ao estudante.
+
+Quando a regra determina o encaminhamento, o orquestrador prepara o contexto e executa a equipe CrewAI.
+
+Se a chave da Groq não estiver configurada, o sistema utiliza o modo básico, sem executar os LLMs.
 
 Assim, nem toda mensagem enviada pelo estudante passa pelos três agentes.
 
-O fluxo pode ser representado da seguinte forma:
+### Fluxo resumido
 
 ```mermaid
 flowchart TD
     A[Mensagem do estudante] --> B[Mecanismo reflexivo]
-    B -->|Tratamento direto| C[Resposta reflexiva]
-    B -->|Necessita tutoria| D[Orquestrador]
+    B -->|Resposta direta| C[Resposta sem CrewAI]
+    B -->|Encaminhamento| D[Orquestrador]
     D --> E[Diagnosticador]
-    E --> F[Consultar conteúdo EJA]
-    F --> G[Conteúdos locais]
-    F --> H[FAQs: Qdrant ou fallback local]
-    F --> I[Apostilas: Qdrant]
-    G --> E
-    H --> E
-    I --> E
-    E --> J[Diagnóstico pedagógico]
-    J --> K[Tutor socrático]
-    K -->|Consulta opcional| F
-    K --> L[Revisor pedagógico]
-    J -.->|Contexto do diagnóstico| L
+    E -.->|Consulta quando necessário| F[Ferramenta consultar_conteudo_eja]
+    G[Tutor socrático] 
+    E --> H[Diagnóstico pedagógico]
+    H --> G
+    G -.->|Consulta quando necessário| F
+    F --> I[Conteúdos curriculares locais]
+    F --> J[FAQs: Qdrant ou fallback local]
+    F --> K[Apostilas: Qdrant]
+    G --> L[Revisor pedagógico]
+    H -.->|Contexto do diagnóstico| L
     L --> M[Guardrails determinísticos]
-    M -->|Resposta válida| N[Resposta ao estudante]
+    M -->|Saída válida| N[Resposta ao estudante]
     M -->|Falha na validação| O[Resposta segura]
 ```
 
-A sequência principal é diagnosticador, tutor e revisor. A ligação pontilhada representa que o revisor também recebe o diagnóstico como contexto, sem indicar uma execução paralela ou uma etapa adicional.
+A consulta às fontes de conhecimento é representada como opcional porque depende do uso da ferramenta pelos agentes. O diagrama não significa que todas as fontes são obrigatoriamente consultadas em toda interação.
 
-## Guardrails e validação das respostas
+A sequência principal da equipe é diagnosticador, tutor e revisor. O revisor também recebe o diagnóstico como contexto.
 
-Além da revisão realizada pelo agente revisor, o sistema possui validações determinísticas implementadas em `src/calma_ai/crew.py`.
+## 10. Guardrails e validação das respostas
+
+Além da revisão realizada pelo agente revisor, o sistema possui validações determinísticas implementadas em:
+
+`src/calma_ai/crew.py`
 
 Essas validações funcionam como uma camada adicional de segurança pedagógica.
 
@@ -503,21 +581,25 @@ A função `validar_mensagem_final` verifica:
 - Se a resposta contém uma pergunta orientadora.
 - Se o tamanho da mensagem respeita o limite definido.
 
-Quando a validação falha, o CrewAI pode solicitar novas tentativas de revisão, respeitando o limite configurado de até duas revisões adicionais.
+O limite de tamanho definido na implementação é de 1.000 caracteres.
+
+A tarefa de revisão está configurada com `guardrail_max_retries=2`, permitindo até duas novas tentativas de revisão quando o guardrail da tarefa reprova a saída.
 
 Após a execução da equipe, o orquestrador também verifica os tipos das saídas e aplica novamente a validação determinística antes de disponibilizar a resposta.
 
-Se houver falha na execução ou se o formato esperado não for respeitado, o sistema retorna uma mensagem segura, em vez de apresentar diretamente uma saída bruta do modelo.
+Se houver falha na execução, se os resultados não estiverem no formato esperado ou se a validação final reprovar a mensagem, o sistema retorna uma mensagem segura em vez de apresentar diretamente uma saída inválida do modelo.
 
 Esses guardrails não fazem parte do encoder de embeddings e não são classificadores treinados. São regras programadas para verificar critérios específicos da resposta.
 
-## Avaliação e calibração da recuperação de FAQs
+## 11. Avaliação e calibração da recuperação de FAQs
 
 O projeto possui um processo de avaliação implementado em:
 
 `scripts/avaliar_faqs.py`
 
-Esse script utiliza conjuntos de dados separados em `train`, `val` e `test`, localizados em `data/datasets/faq_qa/`.
+Esse script utiliza conjuntos de dados separados em `train`, `val` e `test`, localizados em:
+
+`data/datasets/faq_qa/`
 
 O objetivo é avaliar a capacidade do mecanismo de recuperação de identificar a FAQ esperada para determinada consulta.
 
@@ -530,12 +612,16 @@ O processo:
 1. Carrega e valida a base de FAQs.
 2. Lê as consultas e seus identificadores esperados.
 3. Gera embeddings para as consultas.
-4. Recupera as FAQs mais próximas.
+4. Recupera as FAQs mais próximas pela busca local.
 5. Testa diferentes limiares de similaridade e margens de ambiguidade.
 6. Seleciona os parâmetros com melhor resultado no conjunto de validação.
 7. Avalia os parâmetros selecionados nos conjuntos de treino, validação e teste.
 
+A avaliação utiliza a recuperação local com o arquivo FAQ indicado ao script. Ela não consulta a coleção do Qdrant.
+
 A calibração utiliza o conjunto `val` para escolher os parâmetros. O conjunto `test` é reservado para a avaliação final.
+
+O script não atualiza automaticamente as variáveis de ambiente nem altera os parâmetros operacionais da aplicação. Os valores encontrados são apresentados como resultado da execução e precisam ser configurados separadamente caso se deseje utilizá-los no sistema.
 
 ### Métricas utilizadas
 
@@ -549,6 +635,8 @@ Também contabiliza verdadeiros positivos, falsos positivos, falsos negativos e 
 
 A avaliação considera a recuperação do primeiro resultado (`P@1`, `R@1` e `F1@1`).
 
+O conjunto de dados também contém rótulos de suporte no contexto fornecido. O script apresenta separadamente os resultados associados a esses rótulos. Eles não representam uma avaliação da qualidade pedagógica do tutor.
+
 É importante observar que essas métricas avaliam exclusivamente o mecanismo de recuperação das FAQs. Elas não medem diretamente:
 
 - A qualidade pedagógica das respostas geradas.
@@ -559,51 +647,41 @@ A avaliação considera a recuperação do primeiro resultado (`P@1`, `R@1` e `F
 
 Portanto, um bom resultado na avaliação de recuperação não significa, por si só, que o tutor sempre produzirá respostas corretas ou pedagogicamente adequadas.
 
-O resultado de uma calibração é experimental e depende da versão da base, do modelo e do conjunto de avaliação utilizados.
+## 12. Limitações e considerações
 
-Para executar novamente a avaliação:
+A arquitetura possui mecanismos distintos de recuperação, e cada fonte apresenta suas próprias condições de funcionamento.
 
-```bash
-uv run python scripts/avaliar_faqs.py
-```
+É importante considerar que:
 
-O script também permite informar outros caminhos por meio dos argumentos `--dataset-dir` e `--faq-path`.
+- A busca curricular local depende dos tópicos e das palavras-chave cadastrados em `conteudos.json`.
+- A recuperação semântica das FAQs depende dos arquivos Markdown e do encoder de embeddings.
+- A busca FAQ pode utilizar o Qdrant ou a recuperação local, conforme a configuração e o resultado da consulta.
+- A ausência de resultados no Qdrant não aciona automaticamente o fallback local.
+- A recuperação das apostilas depende da conexão com o Qdrant e de filtros válidos de etapa e matéria.
+- A busca integrada de FAQs não aplica automaticamente filtros de etapa, matéria ou aula.
+- A recuperação de recursos educacionais pelo Geoapify é independente do RAG e não garante informações de gratuidade ou funcionamento.
+- A similaridade vetorial indica proximidade entre representações, não probabilidade de acerto.
+- O uso de RAG e guardrails reduz determinados riscos, mas não garante a correção de todas as respostas produzidas pelo LLM.
+- A avaliação implementada em `avaliar_faqs.py` mede a recuperação das FAQs, não o desempenho pedagógico completo do sistema.
 
-## Limitações e cuidados na interpretação do RAG
+## 13. Arquivos relacionados
 
-A recuperação semântica melhora a identificação de materiais relacionados à dúvida, mas possui limitações.
+Os principais arquivos relacionados à arquitetura descrita são:
 
-Entre elas:
-
-- Uma similaridade alta não garante que o conteúdo recuperado responda corretamente à pergunta.
-- Uma FAQ pode não conter a informação necessária para determinada consulta.
-- Consultas muito curtas ou ambíguas podem dificultar a recuperação.
-- A qualidade dos resultados depende da cobertura e da organização das fontes.
-- A recuperação das apostilas depende da disponibilidade do Qdrant.
-- As instruções de grounding reduzem o risco de respostas sem sustentação, mas não eliminam completamente a possibilidade de erro do LLM.
-
-Também é importante destacar o que o RAG não realiza atualmente:
-
-- Não treina nem faz fine-tuning do modelo de embeddings.
-- Não gera diretamente a resposta ao estudante.
-- Não utiliza o conjunto `faq_qa` como base de conhecimento pedagógico.
-- Não realiza chunking ou overlap das FAQs.
-- Não utiliza um segundo modelo de reranking para reorganizar os resultados.
-- Não garante a correção factual das respostas apenas pela pontuação de similaridade.
-
-O objetivo da arquitetura é fornecer referências pedagógicas relevantes para apoiar o raciocínio dos agentes, mantendo a geração da resposta separada da recuperação do conhecimento.
-
-## Arquivos relacionados
-
-- [`src/calma_ai/knowledge/faqs.py`](../src/calma_ai/knowledge/faqs.py): parsing, embeddings e recuperação semântica das FAQs.
-- [`src/calma_ai/knowledge/apostilas.py`](../src/calma_ai/knowledge/apostilas.py): recuperação dos fragmentos das apostilas no Qdrant.
-- [`src/calma_ai/knowledge/conteudos.py`](../src/calma_ai/knowledge/conteudos.py): busca por tópicos e palavras-chave na base curricular local.
-- [`src/calma_ai/tools/conteudo.py`](../src/calma_ai/tools/conteudo.py): integração das três fontes de conhecimento.
-- [`src/calma_ai/config/agents.yaml`](../src/calma_ai/config/agents.yaml): definição dos agentes.
-- [`src/calma_ai/config/tasks.yaml`](../src/calma_ai/config/tasks.yaml): instruções das tarefas pedagógicas.
-- [`src/calma_ai/crew.py`](../src/calma_ai/crew.py): configuração da equipe CrewAI e dos guardrails.
-- [`src/calma_ai/reflexo.py`](../src/calma_ai/reflexo.py): mecanismo reflexivo determinístico.
-- [`src/calma_ai/orquestrador.py`](../src/calma_ai/orquestrador.py): coordenação dos turnos de atendimento.
-- [`data/faq/FAQ_CONSOLIDADO.md`](../data/faq/FAQ_CONSOLIDADO.md): base consolidada de FAQs.
-- [`data/datasets/faq_qa/`](../data/datasets/faq_qa/): conjunto de avaliação da recuperação.
-- [`scripts/avaliar_faqs.py`](../scripts/avaliar_faqs.py): script de avaliação e calibração.
+- `src/calma_ai/knowledge/conteudos.json`
+- `src/calma_ai/knowledge/conteudos.py`
+- `src/calma_ai/knowledge/faqs.py`
+- `src/calma_ai/knowledge/apostilas.py`
+- `src/calma_ai/tools/conteudo.py`
+- `src/calma_ai/tools/localizacao_tool.py`
+- `src/calma_ai/tools/locais.py`
+- `src/calma_ai/crew.py`
+- `src/calma_ai/orquestrador.py`
+- `src/calma_ai/reflexo.py`
+- `src/calma_ai/config/agents.yaml`
+- `src/calma_ai/config/tasks.yaml`
+- `src/calma_ai/models.py`
+- `scripts/avaliar_faqs.py`
+- `data/faq/FAQ_CONSOLIDADO.md`
+- `data/faq/lotes/`
+- `data/datasets/faq_qa/`
