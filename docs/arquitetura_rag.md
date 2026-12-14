@@ -1,4 +1,4 @@
-# Arquitetura técnica da rede neural, dos agentes e do RAG
+# Arquitetura técnica do RAG e dos agentes
 
 Este documento descreve como o CalmaAI utiliza modelos de embeddings, recuperação de conhecimento (RAG) e agentes de linguagem para apoiar a aprendizagem de estudantes da Educação de Jovens e Adultos (EJA).
 
@@ -39,7 +39,7 @@ Essas fontes possuem mecanismos de recuperação diferentes, mas seus resultados
 | Componente | Responsabilidade |
 |---|---|
 | `data/faq/FAQ_CONSOLIDADO.md` | Base versionada de FAQs, com perguntas, respostas e metadados de origem. |
-| `data/faq/lotes/` | Diretório de arquivos complementares da base FAQ. |
+| `data/faq/lotes/` | Diretório padrão de arquivos complementares da base FAQ. |
 | `src/calma_ai/knowledge/conteudos.json` | Conteúdos curriculares locais e respectivas palavras-chave. |
 | `src/calma_ai/knowledge/conteudos.py` | Carrega os conteúdos locais e realiza a busca por correspondência textual. |
 | `src/calma_ai/knowledge/faqs.py` | Faz o parsing das FAQs, gera embeddings e realiza a recuperação semântica. |
@@ -81,7 +81,7 @@ A base padrão está em:
 
 `data/faq/FAQ_CONSOLIDADO.md`
 
-O sistema também permite carregar arquivos complementares em `data/faq/lotes/`.
+O sistema também permite carregar arquivos complementares em um diretório de lotes, cujo padrão é `data/faq/lotes/`.
 
 O processamento é realizado em `src/calma_ai/knowledge/faqs.py`.
 
@@ -109,7 +109,17 @@ Material: <nome do documento>
 
 Os metadados de fonte, PDF, páginas e origem são preservados para identificação e rastreabilidade, mas não fazem parte do texto utilizado para calcular o embedding.
 
-O caminho da base pode ser alterado pela variável `CALMA_FAQ_PATH`. Na configuração padrão, o sistema considera o arquivo consolidado e os arquivos Markdown presentes no diretório de lotes.
+#### Configuração dos arquivos FAQ
+
+O caminho da base principal pode ser alterado pela variável `CALMA_FAQ_PATH`.
+
+O comportamento da configuração é o seguinte:
+
+- Sem `CALMA_FAQ_PATH`, o sistema utiliza o arquivo padrão `data/faq/FAQ_CONSOLIDADO.md` e procura arquivos Markdown complementares no diretório de lotes.
+- O diretório de lotes pode ser alterado pela variável `CALMA_LOTES_DIR`.
+- Quando `CALMA_FAQ_PATH` está definida, a implementação utiliza somente o arquivo indicado, sem acrescentar automaticamente os arquivos do diretório de lotes.
+
+Essa configuração permite utilizar uma base consolidada isolada ou combinar o arquivo padrão com os lotes complementares.
 
 #### Recuperação das FAQs pelo Qdrant
 
@@ -435,7 +445,7 @@ Ele verifica aspectos como:
 - Ausência de revelação da resposta final.
 - Presença de uma pergunta orientadora.
 
-Se identificar problemas, pode reescrever a mensagem para atender aos critérios definidos.
+O revisor recebe o diagnóstico e a orientação produzida pelo tutor como contexto. Se identificar problemas, pode reescrever a mensagem para atender aos critérios definidos.
 
 O resultado é estruturado por meio do modelo `RespostaRevisada`.
 
@@ -470,11 +480,13 @@ flowchart TD
     J --> K[Tutor socrático]
     K -->|Consulta opcional| F
     K --> L[Revisor pedagógico]
-    J --> L
+    J -.->|Contexto do diagnóstico| L
     L --> M[Guardrails determinísticos]
     M -->|Resposta válida| N[Resposta ao estudante]
     M -->|Falha na validação| O[Resposta segura]
 ```
+
+A sequência principal é diagnosticador, tutor e revisor. A ligação pontilhada representa que o revisor também recebe o diagnóstico como contexto, sem indicar uma execução paralela ou uma etapa adicional.
 
 ## Guardrails e validação das respostas
 
@@ -537,13 +549,15 @@ Também contabiliza verdadeiros positivos, falsos positivos, falsos negativos e 
 
 A avaliação considera a recuperação do primeiro resultado (`P@1`, `R@1` e `F1@1`).
 
-É importante observar que essas métricas avaliam a recuperação das FAQs. Elas não medem diretamente:
+É importante observar que essas métricas avaliam exclusivamente o mecanismo de recuperação das FAQs. Elas não medem diretamente:
 
 - A qualidade pedagógica das respostas geradas.
 - A correção factual de toda resposta do LLM.
 - A qualidade da recuperação das apostilas.
 - A experiência do estudante.
 - A latência ou o custo das chamadas aos modelos.
+
+Portanto, um bom resultado na avaliação de recuperação não significa, por si só, que o tutor sempre produzirá respostas corretas ou pedagogicamente adequadas.
 
 O resultado de uma calibração é experimental e depende da versão da base, do modelo e do conjunto de avaliação utilizados.
 
