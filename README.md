@@ -139,6 +139,7 @@ A recuperação de conteúdo auxilia na fundamentação das respostas, mas não 
 - Exercícios com correção e desbloqueio progressivo de aulas.
 - Sistema de gamificação, com moedas e sequência de estudos.
 - Painel de métricas de uso, latência, tokens e custo estimado.
+- Busca de bibliotecas, escolas e unidades do Sesc perto do estudante (botão **Onde estudar**, com `GEOAPIFY_API_KEY`).
 
 ## Métricas e monitoramento
 

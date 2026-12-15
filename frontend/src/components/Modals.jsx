@@ -4,6 +4,7 @@ import { useAppStore } from '../store/AppStore.jsx';
 import Avatar from './Avatar.jsx';
 import { ModalFrame } from './ModalFrame.jsx';
 import MetricsModal from './MetricsModal.jsx';
+import PlacesModal from './PlacesModal.jsx';
 
 function SupportModal() {
   const { actions } = useAppStore();
@@ -467,6 +468,7 @@ export default function Modals() {
       {state.modals.settings && <SettingsModal />}
       {state.modals.rewards && <RewardsModal />}
       {state.modals.metrics && <MetricsModal />}
+      {state.modals.places && <PlacesModal />}
     </>
   );
 }

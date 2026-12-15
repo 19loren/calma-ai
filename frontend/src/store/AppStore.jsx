@@ -107,8 +107,10 @@ function createInitialState() {
       settings: false,
       rewards: false,
       metrics: false,
+      places: false,
     },
     tutorMode: 'desconhecido',
+    locationEnabled: false,
     shieldPopoverOpen: false,
     darkMode: false,
     toasts: [],
@@ -484,6 +486,7 @@ function reducer(state, action) {
         ...state,
         apiStatus: action.value,
         tutorMode: action.tutorMode ?? state.tutorMode,
+        locationEnabled: action.locationEnabled ?? state.locationEnabled,
       };
     case 'API_HISTORY':
       return {
@@ -672,7 +675,12 @@ export function AppStoreProvider({ children }) {
       checkApiHealth()
         .then((health) => {
           if (active) {
-            dispatch({ type: 'API_STATUS', value: 'online', tutorMode: health?.modo_tutor });
+            dispatch({
+              type: 'API_STATUS',
+              value: 'online',
+              tutorMode: health?.modo_tutor,
+              locationEnabled: Boolean(health?.localizacao_configurada),
+            });
           }
         })
         .catch(() => {

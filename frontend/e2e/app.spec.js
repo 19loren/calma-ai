@@ -95,3 +95,70 @@ test('canal de apoio abre com o CVV', async ({ page }) => {
   await page.getByRole('button', { name: 'Preciso de apoio agora' }).click();
   await expect(page.getByRole('dialog')).toContainText('188');
 });
+
+test('sem chave do Geoapify o botão "Onde estudar" não aparece', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('status').first()).toHaveText(/Tutor conectado/);
+  await expect(page.getByRole('button', { name: /Onde estudar/ })).toHaveCount(0);
+});
+
+test('"Onde estudar" busca locais e mostra o link do mapa', async ({ page }) => {
+  const errors = collectErrors(page);
+  // Simula um servidor com GEOAPIFY_API_KEY: a rota real é testada no pytest.
+  await page.route('**/api/health', async (route) => {
+    const resposta = await route.fetch();
+    await route.fulfill({ response: resposta, json: { ...(await resposta.json()), localizacao_configurada: true } });
+  });
+  const pedidos = [];
+  await page.route('**/api/locais?*', (route) => {
+    pedidos.push(new URL(route.request().url()).searchParams);
+    return route.fulfill({
+      json: {
+        regiao: 'Campinas, SP',
+        fonte: 'Geoapify (dados do OpenStreetMap)',
+        aviso: 'Confirme horário de funcionamento e se é gratuito antes de ir.',
+        categorias: [
+          {
+            categoria: 'biblioteca',
+            rotulo: 'Bibliotecas públicas',
+            locais: [{
+              nome: 'Biblioteca Municipal',
+              endereco: 'Rua A, 10, Campinas',
+              mapa_url: 'https://www.google.com/maps/search/?api=1&query=Biblioteca+Municipal',
+            }],
+          },
+        ],
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: /Onde estudar/ }).click();
+  await page.getByLabel('Cidade ou bairro').fill('Campinas, SP');
+  await page.getByRole('radio', { name: 'Bibliotecas' }).click();
+  await page.getByRole('button', { name: 'Procurar lugares' }).click();
+
+  await expect(page.getByText('Biblioteca Municipal')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver no mapa' })).toHaveAttribute('href', /google\.com\/maps/);
+  await expect(page.getByText(/Confirme horário/)).toBeVisible();
+  expect(pedidos.at(-1).get('regiao')).toBe('Campinas, SP');
+  expect(pedidos.at(-1).get('categoria')).toBe('biblioteca');
+  expect(errors).toEqual([]);
+});
+
+test('"Onde estudar" mostra o erro do servidor sem travar', async ({ page }) => {
+  await page.route('**/api/health', async (route) => {
+    const resposta = await route.fetch();
+    await route.fulfill({ response: resposta, json: { ...(await resposta.json()), localizacao_configurada: true } });
+  });
+  await page.route('**/api/locais?*', (route) =>
+    route.fulfill({ status: 404, json: { detail: 'Não encontrei "Xyzlândia".' } }),
+  );
+
+  await page.goto('/');
+  await page.getByRole('button', { name: /Onde estudar/ }).click();
+  await page.getByLabel('Cidade ou bairro').fill('Xyzlândia');
+  await page.getByRole('button', { name: 'Procurar lugares' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/Xyzlândia/);
+  await expect(page.getByRole('button', { name: 'Procurar lugares' })).toBeEnabled();
+});

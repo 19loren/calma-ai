@@ -130,7 +130,7 @@ export default function Header() {
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             ref={coinButton}
             type="button"
@@ -158,6 +158,18 @@ export default function Header() {
               />
             </svg>
           </button>
+          {state.locationEnabled && (
+            <button
+              type="button"
+              onClick={() => actions.setModal('places', true)}
+              className="flex items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800 transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-200 dark:hover:bg-teal-900/50 sm:text-sm"
+              title="Bibliotecas, escolas e Sesc perto de você"
+              aria-label="Onde estudar perto de você"
+            >
+              <span aria-hidden="true">📍</span>
+              <span className="hidden sm:inline">Onde estudar</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => actions.setModal('metrics', true)}

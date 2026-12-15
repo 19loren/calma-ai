@@ -77,6 +77,11 @@ export function sendChatMessage({ studentId, message, subject, everydayContext, 
   });
 }
 
+export function getNearbyPlaces({ region, category = 'todas' }) {
+  const params = new URLSearchParams({ regiao: region, categoria: category });
+  return request(`/locais?${params}`, { timeoutMs: 30000 });
+}
+
 export function getMetrics() {
   return request('/metricas');
 }

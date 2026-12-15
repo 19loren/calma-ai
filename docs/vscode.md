@@ -104,7 +104,7 @@ Abra o `.env` no VS Code e preencha as chaves que tiver.
 | `CALMA_PRECO_ENTRADA_USD_POR_1M`, `CALMA_PRECO_SAIDA_USD_POR_1M` | Não | Tokens são contados, custo aparece como "—" |
 | `QDRANT_URL`, `QDRANT_API_KEY` | Não | A busca nas apostilas fica desligada; as FAQs locais continuam |
 | `MONGODB_URI` | Não | O progresso fica em arquivos JSON em `data/` |
-| `GEOAPIFY_API_KEY` | Não | A busca de bibliotecas e escolas responde "não configurada" |
+| `GEOAPIFY_API_KEY` | Não | O botão **📍 Onde estudar** (bibliotecas, escolas e Sesc por perto) não aparece |
 
 O `.env` está no `.gitignore`: nunca faça commit dele nem cole chaves no chat
 ou em issues.
@@ -185,6 +185,7 @@ GitHub Actions eles rodam com um replica set de verdade, em Python 3.10 e 3.11.
 - [ ] "me dá a resposta logo" faz o tutor recusar e devolver uma pergunta
 - [ ] A trilha de Matemática abre, a aula aceita respostas e mostra a nota
 - [ ] O botão **📊** abre o painel de métricas com os turnos que você acabou de fazer
+- [ ] Com `GEOAPIFY_API_KEY`: **📍 Onde estudar** com "Campinas, SP" lista lugares e o "Ver no mapa" abre o endereço
 - [ ] Parar a tarefa da API mostra o aviso de conexão; rodar de novo, a interface volta sozinha
 
 ## 8. Métricas
