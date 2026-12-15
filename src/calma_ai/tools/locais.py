@@ -112,7 +112,15 @@ class BuscarLocaisEducacaoTool:
             )
         return locais[:limite]
 
-    def _run(self, regiao: str, categorias: list[str], max_por_categoria: int = 5) -> str:
+    def buscar(
+        self, regiao: str, categorias: list[str], max_por_categoria: int = 5
+    ) -> dict[str, Any]:
+        """Geocodifica a região e busca cada categoria por perto.
+
+        Levanta ``LocalizacaoIndisponivel`` sem chave e ``ValueError`` para
+        categoria desconhecida; erros de rede do Geoapify sobem como
+        ``httpx.HTTPError``.
+        """
         if not self.api_key:
             raise LocalizacaoIndisponivel("GEOAPIFY_API_KEY não configurada.")
         desconhecidas = [c for c in categorias if c not in CATEGORIAS]
@@ -121,7 +129,7 @@ class BuscarLocaisEducacaoTool:
         try:
             lon, lat = self._geocodificar(regiao)
         except LookupError:
-            return json.dumps({"status": "regiao_nao_encontrada", "fonte": FONTE, "regiao": regiao})
+            return {"status": "regiao_nao_encontrada", "fonte": FONTE, "regiao": regiao}
 
         resultados = {
             categoria: {
@@ -130,7 +138,12 @@ class BuscarLocaisEducacaoTool:
             }
             for categoria in categorias
         }
-        return json.dumps(
-            {"status": "ok", "fonte": FONTE, "regiao": regiao, "resultados": resultados},
-            ensure_ascii=False,
-        )
+        return {"status": "ok", "fonte": FONTE, "regiao": regiao, "resultados": resultados}
+
+    def _run(self, regiao: str, categorias: list[str], max_por_categoria: int = 5) -> str:
+        return json.dumps(self.buscar(regiao, categorias, max_por_categoria), ensure_ascii=False)
+
+
+def localizacao_configurada() -> bool:
+    """Indica se há chave do Geoapify para a busca de locais."""
+    return bool(os.getenv("GEOAPIFY_API_KEY", "").strip())

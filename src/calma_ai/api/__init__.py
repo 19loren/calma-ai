@@ -10,7 +10,9 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote_plus
 
+import httpx
 from dotenv import load_dotenv
 from fastapi import APIRouter, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -38,6 +40,12 @@ from calma_ai.orquestrador import (
     CONTEUDO_NAO_INFORMADO,
     CONTEXTO_NAO_INFORMADO,
     RespostaTurno,
+)
+from calma_ai.tools.locais import (
+    CATEGORIAS as CATEGORIAS_LOCAIS,
+    BuscarLocaisEducacaoTool,
+    LocalizacaoIndisponivel,
+    localizacao_configurada,
 )
 from calma_ai.tools.progresso import (
     carregar_perfil,
@@ -199,6 +207,7 @@ async def health(request: Request, verificar_agentes: bool = Query(default=False
         "groq_configurado": llm_configurado(),
         "modo_tutor": "completo" if (modo_http or llm_configurado()) else "basico",
         "modo_agentes": "http" if modo_http else "local",
+        "localizacao_configurada": localizacao_configurada(),
     }
     if modo_http or verificar_agentes:
         resposta["agentes"] = await ping_agentes(request.app.state.http)
@@ -306,6 +315,73 @@ def submeter(aula_id: str, entrada: RespostasAula):
     except ValueError as erro:
         status = 404 if "não encontrada" in str(erro) else 422
         raise HTTPException(status_code=status, detail=str(erro)) from erro
+
+
+AVISO_LOCAIS = (
+    "Endereços do OpenStreetMap. Confirme horário de funcionamento e se é gratuito "
+    "antes de ir: essas informações não vêm na busca."
+)
+
+
+def _link_mapa(nome: str, endereco: str) -> str:
+    return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(f"{nome}, {endereco}")
+
+
+@router.get("/locais")
+def locais(
+    regiao: str = Query(..., min_length=2, max_length=120, examples=["Campinas, SP"]),
+    categoria: Literal["todas", "biblioteca", "curso_gratuito", "sesc"] = "todas",
+    limite: int = Query(default=5, ge=1, le=10),
+) -> dict[str, Any]:
+    """Bibliotecas, escolas e unidades do Sesc perto de uma cidade ou bairro.
+
+    Chama o Geoapify direto, sem agentes nem LLM: funciona no modo básico,
+    só com ``GEOAPIFY_API_KEY``. Nunca inventa horário nem gratuidade.
+    """
+    regiao_limpa = " ".join(regiao.split())
+    if len(regiao_limpa) < 2:
+        raise HTTPException(status_code=422, detail="Informe uma cidade ou bairro.")
+    categorias = list(CATEGORIAS_LOCAIS) if categoria == "todas" else [categoria]
+    try:
+        dados = BuscarLocaisEducacaoTool().buscar(regiao_limpa, categorias, limite)
+    except LocalizacaoIndisponivel as erro:
+        raise HTTPException(
+            status_code=503,
+            detail="A busca de locais não está configurada neste servidor (GEOAPIFY_API_KEY).",
+        ) from erro
+    except httpx.HTTPError as erro:
+        LOGGER.warning("Geoapify falhou: %s", erro)
+        raise HTTPException(
+            status_code=502,
+            detail="O serviço de mapas não respondeu agora. Tente de novo em instantes.",
+        ) from erro
+
+    if dados["status"] == "regiao_nao_encontrada":
+        raise HTTPException(
+            status_code=404,
+            detail=f"Não encontrei \"{regiao_limpa}\". Tente o nome da cidade e o estado, como \"Campinas, SP\".",
+        )
+
+    return {
+        "regiao": regiao_limpa,
+        "fonte": dados["fonte"],
+        "aviso": AVISO_LOCAIS,
+        "categorias": [
+            {
+                "categoria": chave,
+                "rotulo": grupo["rotulo"],
+                "locais": [
+                    {
+                        "nome": local["nome"],
+                        "endereco": local["endereco"],
+                        "mapa_url": _link_mapa(local["nome"], local["endereco"]),
+                    }
+                    for local in grupo["locais"]
+                ],
+            }
+            for chave, grupo in dados["resultados"].items()
+        ],
+    }
 
 
 def _autorizar_metricas(

@@ -52,9 +52,12 @@ Verifica se a API está no ar e qual modo de agentes está ativo.
     "versao": "3f2c1a…",
     "groq_configurado": true,
     "modo_tutor": "completo",
-    "modo_agentes": "local"
+    "modo_agentes": "local",
+    "localizacao_configurada": false
   }
   ```
+  `localizacao_configurada` diz se há `GEOAPIFY_API_KEY`; a interface só mostra o
+  botão **Onde estudar** quando é `true`.
   `versao` é o commit da imagem implantada (`CALMA_VERSAO`; `dev` fora do Docker).
   `modo_tutor` é `"basico"` quando o servidor não tem `GROQ_API_KEY`: o tutor então
   responde com o agente reflexivo e perguntas-guia, sem IA generativa (origem `basico`).
@@ -253,6 +256,42 @@ estiver definido, envie o header `X-Metricas-Token` (ou `?token=`); sem ele → 
 As mesmas métricas no formato de texto do Prometheus (`calma_turnos_total`,
 `calma_tokens_total`, `calma_custo_usd_total`, `calma_latencia_turno_ms`,
 `calma_http_requisicoes_total`, `calma_http_latencia_p95_ms`). Mesmo token do item 7.
+
+---
+
+### 9. `GET /locais`
+Bibliotecas, escolas e unidades do Sesc perto de uma cidade ou bairro. Chama o
+Geoapify (dados do OpenStreetMap) direto, sem agentes nem LLM: funciona no modo
+básico, só com `GEOAPIFY_API_KEY`. A chave fica no servidor e nunca volta na resposta.
+
+- **Query params:**
+  - `regiao` (`string`, obrigatório, 2 a 120 caracteres) — ex.: `Campinas, SP`.
+  - `categoria` (`todas` | `biblioteca` | `curso_gratuito` | `sesc`, padrão `todas`).
+  - `limite` (`int`, 1 a 10, padrão 5) — locais por categoria, num raio de 10 km.
+- **Resposta `200 OK`:**
+  ```json
+  {
+    "regiao": "Campinas, SP",
+    "fonte": "Geoapify (dados do OpenStreetMap)",
+    "aviso": "Endereços do OpenStreetMap. Confirme horário de funcionamento e se é gratuito antes de ir: essas informações não vêm na busca.",
+    "categorias": [
+      {
+        "categoria": "biblioteca",
+        "rotulo": "Bibliotecas públicas",
+        "locais": [
+          {
+            "nome": "Biblioteca Municipal",
+            "endereco": "Rua A, 10, Campinas",
+            "mapa_url": "https://www.google.com/maps/search/?api=1&query=Biblioteca+Municipal%2C+Rua+A%2C+10%2C+Campinas"
+          }
+        ]
+      }
+    ]
+  }
+  ```
+- **Erros:** `503` sem `GEOAPIFY_API_KEY`; `404` quando a região não é encontrada;
+  `502` quando o Geoapify não responde; `422` para parâmetros inválidos. O `detail`
+  já vem em português, pronto para mostrar ao estudante.
 
 ---
 
