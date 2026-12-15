@@ -1,0 +1,25 @@
+{
+  // Python: usa o ambiente criado pelo `uv sync` (.venv na raiz).
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
+  "python.terminal.activateEnvironment": true,
+  "python.envFile": "${workspaceFolder}/.env",
+
+  // Testes do backend no painel "Testing" (ícone de tubo de ensaio).
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestArgs": ["tests"],
+
+  // Testes da interface (extensão Playwright) a partir da pasta frontend.
+  "playwright.reuseBrowser": true,
+
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true
+  },
+  "search.exclude": {
+    "**/.venv": true,
+    "**/node_modules": true,
+    "frontend/dist": true,
+    "uv.lock": true
+  }
+}

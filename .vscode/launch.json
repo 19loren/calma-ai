@@ -1,0 +1,60 @@
+{
+  // Run and Debug (Ctrl+Shift+D): escolha a configuração e aperte F5.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["calma_ai.api:app", "--host", "127.0.0.1", "--port", "8000"],
+      "envFile": "${workspaceFolder}/.env",
+      "env": { "PYTHONUTF8": "1" },
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Interface no Chrome (debug)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "preLaunchTask": "Calma: interface (Vite)"
+    },
+    {
+      "name": "Agente reflexo (terminal, sem LLM)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "calma_ai.reflexo",
+      "envFile": "${workspaceFolder}/.env",
+      "env": { "PYTHONUTF8": "1" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Tutor completo (terminal, com Groq)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "calma_ai.main",
+      "envFile": "${workspaceFolder}/.env",
+      "env": { "PYTHONUTF8": "1" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Pytest: arquivo aberto",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-q"],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Calma: API + interface (debug)",
+      "configurations": ["API (debug)", "Interface no Chrome (debug)"],
+      "stopAll": true
+    }
+  ]
+}

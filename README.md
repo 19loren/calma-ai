@@ -159,6 +159,8 @@ As métricas podem ser consultadas pelo painel da interface, pelo endpoint `GET 
 
 Os registros de turnos são armazenados em `data/metricas/turnos.jsonl`, e a identificação dos estudantes nas métricas utiliza hash.
 
+Para gerar um relatório em Markdown com esses números, execute `uv run python -m scripts.metricas.relatorio --saida reports/metricas.md`.
+
 Para conhecer as definições, fórmulas e procedimentos de reprodução dos indicadores, consulte [`docs/metricas.md`](docs/metricas.md).
 
 ## Arquitetura e estrutura do projeto
@@ -195,6 +197,8 @@ calma-ai/
 Os experimentos de classificação de slides e os notebooks são frentes separadas do fluxo principal de tutoria.
 
 ## Como executar localmente
+
+Para usar o VS Code, com tarefas de um clique, depuração e o relatório de métricas, siga o guia [`docs/vscode.md`](docs/vscode.md).
 
 ### Pré-requisitos
 
@@ -382,6 +386,7 @@ Para conhecer as opções de deploy, requisitos de infraestrutura e configuraç�
 
 ## Documentação complementar
 
+- [Rodar no VS Code](docs/vscode.md)
 - [Documentação da API](docs/api_rest.md)
 - [Arquitetura do RAG](docs/arquitetura_rag.md)
 - [Métricas e monitoramento](docs/metricas.md)
