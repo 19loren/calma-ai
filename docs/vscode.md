@@ -26,7 +26,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
 Feche e abra o terminal depois de instalar. Não é preciso instalar Python à
-parte: o uv baixa o Python 3.11 indicado em `.python-version`.
+parte: o uv baixa um Python compatível (3.10 ou 3.11) se o computador não tiver.
 
 O computador precisa de cerca de **4 GB de RAM livres** e **5 GB de disco**:
 o tutor carrega o PyTorch, o modelo de embeddings e o classificador de emoções.
