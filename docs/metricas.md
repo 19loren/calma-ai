@@ -55,7 +55,13 @@ Nenhum texto de mensagem é gravado nas métricas.
 
 ## Reproduzir os números
 
-`turnos.jsonl` é a fonte. Para recalcular fora da API:
+`turnos.jsonl` é a fonte. O relatório em Markdown (uso, latência, tokens, custo e turnos por dia) sai com:
+
+```bash
+uv run python -m scripts.metricas.relatorio --saida reports/metricas.md
+```
+
+Para recalcular só um bloco fora da API:
 
 ```bash
 uv run python -c "from calma_ai.metricas import RegistroMetricas; from pathlib import Path; import json; print(json.dumps(RegistroMetricas(Path('data/metricas')).resumo()['tokens'], indent=2))"

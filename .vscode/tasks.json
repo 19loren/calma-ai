@@ -1,0 +1,112 @@
+{
+  // Terminal > Run Task... (ou Ctrl+Shift+P > "Tasks: Run Task").
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Calma: instalar dependências",
+      "detail": "uv sync (Python, versões do uv.lock) + npm ci (interface)",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Calma: instalar backend", "Calma: instalar interface"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Calma: instalar backend",
+      "type": "shell",
+      "command": "uv sync --locked --all-groups",
+      "problemMatcher": []
+    },
+    {
+      "label": "Calma: instalar interface",
+      "type": "shell",
+      "command": "npm ci",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Calma: API",
+      "detail": "uv run api em http://127.0.0.1:8000",
+      "type": "shell",
+      "command": "uv run api",
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "calma" },
+      "problemMatcher": {
+        "owner": "calma-api",
+        "pattern": { "regexp": "^__nunca__$" },
+        "background": {
+          "activesBegin": "Started server process|Will watch|Waiting for application startup",
+          "beginsPattern": "Started server process|Waiting for application startup",
+          "endsPattern": "Uvicorn running on|Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "Calma: interface (Vite)",
+      "detail": "npm run dev em http://localhost:5173, com /api encaminhado para a porta 8000",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "calma" },
+      "problemMatcher": {
+        "owner": "calma-vite",
+        "pattern": { "regexp": "^__nunca__$" },
+        "background": {
+          "beginsPattern": "VITE v|vite v",
+          "endsPattern": "Local:"
+        }
+      }
+    },
+    {
+      "label": "Calma: rodar tudo",
+      "detail": "API + interface lado a lado",
+      "dependsOn": ["Calma: API", "Calma: interface (Vite)"],
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Calma: build da interface",
+      "detail": "gera frontend/dist; depois `uv run api` serve tudo na porta 8000",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Calma: testes do backend",
+      "type": "shell",
+      "command": "uv run pytest",
+      "problemMatcher": [],
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "Calma: testes da interface (e2e)",
+      "detail": "Playwright; sobe a própria API na porta 8765",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Calma: instalar navegador do Playwright", "Calma: build da interface", "Calma: rodar e2e"],
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      // Passos separados: o PowerShell 5.1 do Windows não aceita `&&`.
+      "label": "Calma: instalar navegador do Playwright",
+      "type": "shell",
+      "command": "npx playwright install chromium",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Calma: rodar e2e",
+      "type": "shell",
+      "command": "npm run e2e",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Calma: relatório de métricas",
+      "detail": "lê data/metricas/turnos.jsonl e grava reports/metricas.md",
+      "type": "shell",
+      "command": "uv run python -m scripts.metricas.relatorio --saida reports/metricas.md",
+      "problemMatcher": []
+    }
+  ]
+}

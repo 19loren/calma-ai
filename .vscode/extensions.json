@@ -1,0 +1,12 @@
+{
+  // O VS Code oferece instalar estas extensões ao abrir a pasta.
+  "recommendations": [
+    "ms-python.python",
+    "ms-python.debugpy",
+    "charliermarsh.ruff",
+    "dbaeumer.vscode-eslint",
+    "bradlc.vscode-tailwindcss",
+    "ms-playwright.playwright",
+    "mikestead.dotenv"
+  ]
+}
