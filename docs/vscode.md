@@ -10,7 +10,7 @@ as tarefas, as configurações de depuração e as extensões recomendadas.
 | --- | --- | --- |
 | [VS Code](https://code.visualstudio.com/) | Editor | Instalador do site |
 | [Git](https://git-scm.com/downloads) | Clonar o repositório | Instalador do site |
-| [uv](https://docs.astral.sh/uv/) | Python 3.11 e dependências travadas no `uv.lock` | Comandos abaixo |
+| [uv](https://docs.astral.sh/uv/) | Python e dependências travadas no `uv.lock` | Comandos abaixo |
 | [Node.js 20 LTS](https://nodejs.org/) | Interface React | Instalador do site |
 
 Instalar o uv no Windows (PowerShell):
@@ -33,15 +33,37 @@ o tutor carrega o PyTorch, o modelo de embeddings e o classificador de emoções
 
 ## 2. Abrir o projeto
 
+**No Windows, não clone dentro do OneDrive** (`Documentos`, `Área de Trabalho`
+e `Imagens` costumam estar dentro dele). O OneDrive sincroniza e trava os
+milhares de arquivos de `.venv/`, e o `uv sync` falha com `Acesso negado. (os
+error 5)`. Use uma pasta fora dele, como `C:\dev`.
+
+No Windows (PowerShell):
+
+```powershell
+mkdir C:\dev
+```
+
+```powershell
+cd C:\dev
+```
+
+Em todos os sistemas:
+
 ```bash
 git clone https://github.com/19loren/calma-ai.git
 ```
 
 ```bash
-code calma-ai
+cd calma-ai
 ```
 
-Ou abra o VS Code e use **File > Open Folder** na pasta `calma-ai`.
+```bash
+code .
+```
+
+Rode o `git clone` uma vez só, fora de qualquer pasta `calma-ai`: clonar de
+dentro do projeto cria uma cópia aninhada em `calma-ai\calma-ai`.
 
 Ao abrir, o VS Code oferece instalar as **extensões recomendadas** (Python,
 Debugpy, Ruff, Tailwind, Playwright, DotENV). Aceite.
@@ -54,18 +76,27 @@ A tarefa roda `uv sync --locked --all-groups` (cria `.venv/` com as versões
 exatas do `uv.lock`) e `npm ci` em `frontend/`. A primeira vez baixa cerca de
 1 GB e leva alguns minutos.
 
+Pelo terminal, o mesmo comando:
+
+```bash
+uv sync --locked --all-groups
+```
+
 Depois, aperte `Ctrl+Shift+P` > **Python: Select Interpreter** e escolha o
 `.venv` do projeto (o VS Code costuma escolhê-lo sozinho).
 
+Não é preciso ativar o `.venv` (`Activate.ps1`): o `uv run` usa o ambiente
+certo sozinho. Os comandos deste guia começam com `uv run` por isso.
+
 ## 4. Configurar o `.env`
 
-Copie o exemplo:
+Copie o exemplo uma vez (no Windows, `cp` também funciona no PowerShell):
 
 ```bash
 cp .env.example .env
 ```
 
-No Windows: `Copy-Item .env.example .env`.
+Abra o `.env` no VS Code e preencha as chaves que tiver.
 
 | Variável | Obrigatória? | Sem ela |
 | --- | --- | --- |
@@ -86,9 +117,25 @@ ou em issues.
 
 Abre dois terminais lado a lado:
 
-- **Calma: API**: `uv run api` em `http://127.0.0.1:8000` (documentação em `/docs`).
-- **Calma: interface (Vite)**: `npm run dev` em `http://localhost:5173`, com
-  `/api` encaminhado para a porta 8000.
+- **Calma: API**, em `http://127.0.0.1:8000` (documentação em `http://127.0.0.1:8000/docs`).
+- **Calma: interface (Vite)**, em `http://localhost:5173`, com `/api`
+  encaminhado para a porta 8000.
+
+Sem as tarefas, rode cada um num terminal. Na raiz do projeto:
+
+```bash
+uv run api
+```
+
+Em outro terminal:
+
+```bash
+cd frontend
+```
+
+```bash
+npm run dev
+```
 
 Abra `http://localhost:5173`. Mudanças no código da interface aparecem na hora;
 mudanças no Python pedem reiniciar a tarefa da API (lixeira no terminal e rodar
@@ -223,11 +270,14 @@ O projeto já tem três caminhos prontos, descritos em [`deploy.md`](deploy.md):
 | Imagem pronta | `docker run -d -p 8000:8000 --env-file .env ghcr.io/19loren/calma-ai:latest` | Servidor que não deve compilar nada; a imagem é publicada a cada push na `main` |
 | Esta máquina | Opção B da seção 5 | Demonstração na apresentação, com o computador ligado |
 
-Depois de subir, confira com:
+Depois de subir, confira com (no Windows, pelo **Git Bash** que vem com o Git):
 
 ```bash
 scripts/deploy/smoke_test.sh http://localhost:8000
 ```
+
+No PowerShell, um teste rápido é abrir `http://localhost:8000/api/health` no
+navegador: deve aparecer `"status": "ok"`.
 
 O `/api/health` informa o commit que está rodando, para saber qual versão está
 no ar.
@@ -237,6 +287,10 @@ no ar.
 | Sintoma | Causa provável | O que fazer |
 | --- | --- | --- |
 | `uv: command not found` | Terminal aberto antes de instalar o uv | Feche e abra o VS Code |
+| `failed to remove directory ... Acesso negado. (os error 5)` no `uv sync` ou `uv run` | Projeto dentro do OneDrive, ou um Python do `.venv` ainda aberto (API, testes, debug) | Clone fora do OneDrive (seção 2). Na pasta atual: feche o VS Code e os terminais, apague `.venv` e rode `uv sync --locked --all-groups` de novo |
+| `Failed to uninstall package ... missing RECORD file` | `.venv` corrompido por uma instalação interrompida | Apague a pasta `.venv` e rode `uv sync --locked --all-groups` |
+| `No module named scripts.metricas` | Código antigo, sem o relatório | `git pull` na `main` |
+| `O token '&&' não é um separador de instrução válido` | PowerShell 5.1 do Windows | Rode um comando por vez, como neste guia |
 | `Address already in use` na porta 8000 | API rodando duas vezes (tarefa e debug) | Pare um dos dois terminais |
 | Interface mostra "Não foi possível conectar à API" | A API não está rodando ou ainda carrega os modelos | Espere a linha `Application startup complete` no terminal da API |
 | Cabeçalho mostra **modo básico** | Sem `GROQ_API_KEY` no `.env` | Preencha a chave e reinicie a API |

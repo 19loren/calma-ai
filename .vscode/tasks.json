@@ -81,11 +81,25 @@
     {
       "label": "Calma: testes da interface (e2e)",
       "detail": "Playwright; sobe a própria API na porta 8765",
-      "type": "shell",
-      "command": "npx playwright install chromium && npm run build && npm run e2e",
-      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "dependsOrder": "sequence",
+      "dependsOn": ["Calma: instalar navegador do Playwright", "Calma: build da interface", "Calma: rodar e2e"],
       "problemMatcher": [],
       "group": "test"
+    },
+    {
+      // Passos separados: o PowerShell 5.1 do Windows não aceita `&&`.
+      "label": "Calma: instalar navegador do Playwright",
+      "type": "shell",
+      "command": "npx playwright install chromium",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Calma: rodar e2e",
+      "type": "shell",
+      "command": "npm run e2e",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": []
     },
     {
       "label": "Calma: relatório de métricas",
